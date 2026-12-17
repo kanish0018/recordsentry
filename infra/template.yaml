@@ -1,0 +1,182 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: RecordSentry - dangling Route 53 record guard (Free Tier scale)
+
+Parameters:
+  HostedZoneId:
+    Type: String
+    Description: Route 53 hosted zone to guard (created separately)
+  ZoneName:
+    Type: String
+    Description: Zone domain name, e.g. dangleguard.cc.cd
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email for quarantine alerts (SNS)
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: recordsentry-alerts
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref Alerts
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET, POST]
+        AllowHeaders: [Content-Type]
+
+  Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: recordsentry.handler.lambda_handler
+      Runtime: python3.12
+      Timeout: 60
+      MemorySize: 256
+      Environment:
+        Variables:
+          RECORDSENTRY_MODE: aws
+          HOSTED_ZONE_ID: !Ref HostedZoneId
+          ZONE_NAME: !Ref ZoneName
+          TABLE_NAME: !Ref Table
+          SNS_TOPIC_ARN: !Ref Alerts
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt Alerts.TopicName
+        - Statement:
+            - Sid: GuardOneZone
+              Effect: Allow
+              Action:
+                - route53:ListResourceRecordSets
+                - route53:ChangeResourceRecordSets
+                - route53:GetHostedZone
+              Resource: !Sub "arn:aws:route53:::hostedzone/${HostedZoneId}"
+            - Sid: ProbeAndDrillBuckets
+              Effect: Allow
+              Action:
+                - s3:HeadBucket
+                - s3:CreateBucket
+                - s3:DeleteBucket
+                - s3:PutBucketWebsite
+                - s3:PutBucketPolicy
+                - s3:PutPublicAccessBlock
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+              Resource:
+                - "arn:aws:s3:::*"
+                - "arn:aws:s3:::*/*"
+      Events:
+        ApiEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/{proxy+}
+            Method: ANY
+        DailyScan:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 day)
+            Input: '{"action": "scan"}'
+            Description: Daily dangling-record scan
+
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+
+  FrontendOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: recordsentry-frontend
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: CloudFrontReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: frontend
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOac.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: frontend
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          ForwardedValues:
+            QueryString: false
+            Cookies:
+              Forward: none
+
+Outputs:
+  ApiUrl:
+    Description: API base URL (frontend config points here)
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
+  ConsoleUrl:
+    Description: RecordSentry console (CloudFront)
+    Value: !Sub "https://${Distribution.DomainName}"
+  FrontendBucketName:
+    Value: !Ref FrontendBucket
+  DistributionId:
+    Value: !Ref Distribution

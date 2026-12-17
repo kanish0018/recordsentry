@@ -1,10 +1,12 @@
 "use strict";
+// Set to the deployed API URL when the console is hosted separately (CloudFront).
+const API_BASE = "";
 const $ = (id) => document.getElementById(id);
 let state = null;
 let displayedHero = null;
 
 async function api(method, path, body) {
-  const res = await fetch(path, {
+  const res = await fetch(API_BASE + path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
