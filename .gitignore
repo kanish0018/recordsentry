@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.local-state.json
+.DS_Store
+node_modules/
+.aws-sam/
