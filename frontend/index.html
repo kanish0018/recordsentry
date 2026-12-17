@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RecordSentry — dangling DNS guard</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<header class="topbar">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>
+    <div><strong>RecordSentry</strong><small id="zoneLabel">loading zone…</small></div>
+  </div>
+  <div class="top-actions">
+    <span class="pill pill-mode" id="modePill">…</span>
+    <button class="btn btn-primary" id="scanBtn">Run scan</button>
+  </div>
+</header>
+
+<main>
+  <section class="verdict card rise" id="verdictCard">
+    <div class="verdict-copy">
+      <p class="label" id="verdictLabel">Dangling records</p>
+      <h1 id="verdictText">Scanning your addresses…</h1>
+      <p class="sub" id="scanMeta">Route 53 records pointing at S3 website buckets,
+        proven with two independent checks before anything is flagged.</p>
+      <div class="stats">
+        <div><span class="stat-num" id="statChecked">–</span><span class="stat-cap">records checked</span></div>
+        <div><span class="stat-num" id="statCandidates">–</span><span class="stat-cap">point at S3 websites</span></div>
+        <div><span class="stat-num" id="statHealthy">–</span><span class="stat-cap">healthy</span></div>
+      </div>
+    </div>
+    <div class="hero-number" id="heroNumber" aria-label="dangling record count">–</div>
+  </section>
+
+  <section class="pipeline card rise" aria-label="pipeline">
+    <ol id="pipeline">
+      <li data-step="scan"><span class="node"></span>Scan</li>
+      <li data-step="prove"><span class="node"></span>Prove</li>
+      <li data-step="drill"><span class="node"></span>Claim drill</li>
+      <li data-step="gate"><span class="node"></span>Human gate</li>
+      <li data-step="quarantine"><span class="node"></span>Quarantine</li>
+      <li data-step="rescan"><span class="node"></span>Re-scan to 0</li>
+    </ol>
+  </section>
+
+  <section class="grid">
+    <article class="card rise" id="findingCard">
+      <p class="label">Finding</p>
+      <div id="findingBody"><p class="sub">No scan yet.</p></div>
+      <div class="evidence" id="evidence"></div>
+      <div class="stranger" id="stranger" hidden>
+        <div class="browser-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="url" id="strangerUrl"></span></div>
+        <div class="stranger-page">
+          <strong>This address was claimable.</strong>
+          <p>A stranger's page, on your trusted address — served from a bucket
+             re-created in the claim drill. If we can claim it, anyone can.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="card gate rise" id="gateCard">
+      <p class="label">Human gate</p>
+      <h2 id="gateTitle">Waiting for a finding</h2>
+      <p class="sub" id="gateText">Nothing changes in DNS until a person approves.
+        The exact original record is saved first, so restore is one click.</p>
+      <label class="field">Approver (role)
+        <select id="approverRole">
+          <option>Security Lead</option>
+          <option>Platform Engineer</option>
+          <option>On-call Engineer</option>
+        </select>
+      </label>
+      <div class="gate-actions">
+        <button class="btn btn-ghost" id="drillBtn" disabled>Run claim drill</button>
+        <button class="btn btn-danger" id="approveBtn" disabled>Approve &amp; quarantine</button>
+      </div>
+      <label class="field">Dismissal reason (required to dismiss)
+        <textarea id="dismissReason" rows="2" placeholder="Why is this safe to leave?"></textarea>
+      </label>
+      <button class="btn btn-ghost" id="dismissBtn" disabled>Dismiss with reason</button>
+      <p class="error" id="gateError" role="alert"></p>
+    </article>
+  </section>
+
+  <section class="grid">
+    <article class="card rise" id="quarantineCard">
+      <p class="label">Quarantine &amp; restore</p>
+      <div id="quarantineBody"><p class="sub">Nothing quarantined yet.</p></div>
+    </article>
+    <article class="card cert rise" id="certCard">
+      <p class="label">Certificate</p>
+      <div class="cert-row">
+        <div class="cert-number" id="certNumber">–</div>
+        <div>
+          <h2 id="certTitle">Dangling records after fix</h2>
+          <p class="sub" id="certMeta">Run a scan to issue the numbers.</p>
+          <button class="btn btn-ghost" id="certBtn">Download certificate</button>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section class="card rise">
+    <p class="label">Audit log</p>
+    <ol class="audit" id="audit"></ol>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
