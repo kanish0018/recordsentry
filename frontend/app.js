@@ -4,7 +4,6 @@
 const API_BASE = "";
 const $ = (id) => document.getElementById(id);
 let state = null;
-let displayedHero = null;
 
 async function api(method, path, body) {
   const res = await fetch(API_BASE + path, {
@@ -16,6 +15,9 @@ async function api(method, path, body) {
   if (!res.ok) throw new Error(data.error || `request failed (${res.status})`);
   return data;
 }
+
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function countTo(el, target, ms = 800) {
   const from = Number(el.dataset.value || 0);
@@ -32,6 +34,44 @@ function countTo(el, target, ms = 800) {
 
 function openFinding() {
   return (state.findings || []).find((f) => ["open", "drill_proven"].includes(f.status));
+}
+
+/* Hero sentinel: one morphing state, synced with the real console state.
+   Red DANGLING -> amber WAITING (gate) -> green ZERO. */
+function renderSentinel(scan, finding, dangling) {
+  const dismissed = (state.findings || []).find((f) => f.status === "dismissed");
+  let mode = "dangling", word = "DANGLING", chip, caption;
+  if (finding && finding.drill && finding.drill.proven) {
+    mode = "waiting"; word = "WAITING";
+    chip = `${finding.record.Name.replace(/\.$/, "")} — takeover proven`;
+    caption = "Claim drill proven. Waiting for a person at the human gate.";
+  } else if (finding) {
+    chip = `${finding.record.Name.replace(/\.$/, "")} — claimable now`;
+    caption = "A record points at a deleted bucket. Anyone could claim this address.";
+  } else if (dismissed) {
+    mode = "waiting"; word = "WAITING";
+    chip = `${dismissed.record.Name.replace(/\.$/, "")} — dismissed with reason`;
+    caption = "A person decided, with the reason on record. Reset reopens the demo.";
+  } else if (scan) {
+    mode = "zero"; word = "ZERO";
+    chip = `${scan.zone_name} — 0 dangling records`;
+    caption = "Every address points at something you own. Re-scan certified.";
+  } else {
+    chip = "waiting for first scan…";
+    caption = "The sentinel mirrors the console state below, live.";
+  }
+  if (document.body.dataset.state !== mode) {
+    document.body.dataset.state = mode;
+    const giant = $("giantWord");
+    giant.textContent = word;
+    giant.style.animation = "none";
+    void giant.offsetWidth;
+    giant.style.animation = "";
+  }
+  $("stageChip").textContent = chip;
+  $("stageCaption").textContent = caption;
+  const pullName = $("pullName");
+  if (finding) pullName.textContent = finding.record.Name.replace(/\.$/, "");
 }
 
 function evidenceRows(f) {
@@ -55,7 +95,7 @@ function evidenceRows(f) {
   return rows.map(([kind, title, detail], i) => `
     <div class="ev ${kind}" style="animation-delay:${i * 0.12}s">
       <span class="disc">${kind === "pass" ? "✓" : kind === "fail" ? "!" : "…"}</span>
-      <div><strong>${title}</strong><small class="mono">${detail}</small></div>
+      <div><strong>${esc(title)}</strong><small class="mono">${esc(detail)}</small></div>
     </div>`).join("");
 }
 
@@ -63,12 +103,14 @@ function render() {
   const scan = state.scan;
   const finding = openFinding();
   const dangling = scan ? scan.dangling : 0;
-  $("zoneLabel").textContent = state.zone_name || "Route 53 zone";
+  $("zoneLabel").textContent = state.zone_name
+    ? `Guarding zone ${state.zone_name}` : "Route 53 zone";
   $("modePill").textContent = state.mode === "aws" ? "LIVE AWS" : "LOCAL DEMO DATA";
   $("modePill").className = "pill " + (state.mode === "aws" ? "pill-green" : "pill-amber");
+  renderSentinel(scan, finding, dangling);
 
   const verdict = $("verdictCard");
-  verdict.className = "verdict card rise " + (dangling > 0 ? "danger" : "safe");
+  verdict.className = "verdict card " + (dangling > 0 ? "danger" : "safe");
   $("verdictText").textContent = !scan
     ? "Scanning your addresses…"
     : dangling > 0
@@ -81,13 +123,18 @@ function render() {
     countTo($("statChecked"), scan.records_checked);
     countTo($("statCandidates"), scan.s3_candidates);
     countTo($("statHealthy"), scan.s3_candidates - dangling);
+    countTo($("heroChecked"), scan.records_checked);
+    countTo($("heroCandidates"), scan.s3_candidates);
+    countTo($("heroDangling"), dangling, 1000);
+    $("heroProvenance").textContent =
+      `${state.mode === "aws" ? "Live AWS" : "Local demo data"} · zone ${scan.zone_name} · ` +
+      `last scan ${new Date(scan.at).toLocaleString()} · ${scan.duration_ms} ms. ` +
+      "Numbers come from the scan below — nothing here is placeholder data.";
     const hero = $("heroNumber");
     hero.classList.toggle("zero", dangling === 0);
     countTo(hero, dangling, 1000);
-    displayedHero = dangling;
   }
 
-  // pipeline
   const steps = { scan: !!scan, prove: !!finding || dangling === 0 && !!scan,
     drill: !!(finding && finding.drill) || state.quarantine.length > 0,
     gate: state.quarantine.length > 0, quarantine: state.quarantine.length > 0,
@@ -99,17 +146,16 @@ function render() {
       (!scan ? "scan" : finding && !finding.drill ? "drill" : finding ? "gate" : "rescan"));
   });
 
-  // finding
   if (finding) {
     const r = finding.record;
     const target = (r.ResourceRecords || [{}])[0].Value || r.AliasTarget?.DNSName || "";
     $("findingBody").innerHTML = `
-      <div class="record-line"><span class="record-name mono">${r.Name}</span>
+      <div class="record-line"><span class="record-name mono">${esc(r.Name)}</span>
         <span class="pill pill-red">Claimable now</span>
-        <span class="pill">${r.Type}</span><span class="pill">TTL ${r.TTL ?? "alias"}</span></div>
+        <span class="pill">${esc(r.Type)}</span><span class="pill">TTL ${esc(r.TTL ?? "alias")}</span></div>
       <div class="kv">
-        <span>Points at</span><b class="mono">${target}</b>
-        <span>Deleted bucket</span><b class="mono">${finding.bucket}</b>
+        <span>Points at</span><b class="mono">${esc(target)}</b>
+        <span>Deleted bucket</span><b class="mono">${esc(finding.bucket)}</b>
         <span>First seen</span><b>${new Date(finding.first_seen).toLocaleString()}</b>
       </div>`;
     $("evidence").innerHTML = evidenceRows(finding);
@@ -119,13 +165,12 @@ function render() {
   } else {
     const dismissed = (state.findings || []).find((f) => f.status === "dismissed");
     $("findingBody").innerHTML = `<p class="sub">${dismissed
-      ? `Dismissed with reason: “${dismissed.dismissal.reason}” — still audit-logged.`
+      ? `Dismissed with reason: “${esc(dismissed.dismissal.reason)}” — still audit-logged. Reset demo reopens it.`
       : "No open dangling records. The next scan is one click away, and the scheduled scan keeps watch."}</p>`;
     $("evidence").innerHTML = "";
     $("stranger").hidden = true;
   }
 
-  // gate
   const gate = $("gateCard");
   const quarantined = state.quarantine.find((q) => q.status === "quarantined");
   gate.classList.toggle("done", !finding && !!quarantined);
@@ -141,17 +186,16 @@ function render() {
   $("approveBtn").disabled = !finding;
   $("dismissBtn").disabled = !finding;
 
-  // quarantine
   $("quarantineBody").innerHTML = state.quarantine.length
     ? state.quarantine.map((q) => `
-      <div class="record-line"><span class="record-name mono">${q.original_record.Name}</span>
-        <span class="pill ${q.status === "quarantined" ? "pill-amber" : "pill-green"}">${q.status}</span></div>
+      <div class="record-line"><span class="record-name mono">${esc(q.original_record.Name)}</span>
+        <span class="pill ${q.status === "quarantined" ? "pill-amber" : "pill-green"}">${esc(q.status)}</span></div>
       <div class="kv">
-        <span>Exact original</span><b class="mono">${q.original_record.Type} · TTL ${q.original_record.TTL ?? "alias"} · ${(q.original_record.ResourceRecords || [{}])[0].Value || ""}</b>
-        <span>Approved by</span><b>${q.approved_by_role} · ${new Date(q.approved_at).toLocaleString()}</b>
+        <span>Exact original</span><b class="mono">${esc(q.original_record.Type)} · TTL ${esc(q.original_record.TTL ?? "alias")} · ${esc((q.original_record.ResourceRecords || [{}])[0].Value || "")}</b>
+        <span>Approved by</span><b>${esc(q.approved_by_role)} · ${new Date(q.approved_at).toLocaleString()}</b>
       </div>
       ${q.status === "quarantined"
-        ? `<button class="btn btn-ghost" data-restore="${q.id}">Restore exact original</button>` : ""}`)
+        ? `<button class="btn btn-ghost" data-restore="${esc(q.id)}">Restore exact original</button>` : ""}`)
       .join("")
     : `<p class="sub">Nothing quarantined yet.</p>`;
   document.querySelectorAll("[data-restore]").forEach((btn) =>
@@ -161,7 +205,6 @@ function render() {
       await api("POST", "/api/scan");
     })));
 
-  // certificate
   const certNum = $("certNumber");
   certNum.textContent = scan ? dangling : "–";
   certNum.classList.toggle("bad", dangling > 0);
@@ -169,11 +212,10 @@ function render() {
     ? `${scan.records_checked} records checked in ${scan.zone_name} · last scan ${new Date(scan.at).toLocaleString()} · ${state.mode === "aws" ? "live AWS" : "local demo data"}`
     : "Run a scan to issue the numbers.";
 
-  // audit
   $("audit").innerHTML = [...state.audit].reverse().map((e) => `
     <li><time>${new Date(e.at).toLocaleTimeString()}</time>
-      <span class="event">${e.event.replaceAll("_", " ")}</span>
-      <span class="detail">${e.detail}</span></li>`).join("")
+      <span class="event">${esc(e.event.replaceAll("_", " "))}</span>
+      <span class="detail">${esc(e.detail)}</span></li>`).join("")
     || `<li><span class="detail">No events yet.</span></li>`;
 }
 
@@ -188,11 +230,23 @@ async function act(fn) {
   catch (err) { $("gateError").textContent = err.message; }
 }
 
-$("scanBtn").addEventListener("click", () => act(async () => {
-  $("scanBtn").disabled = true;
-  $("scanBtn").textContent = "Scanning…";
-  try { await api("POST", "/api/scan"); }
-  finally { $("scanBtn").disabled = false; $("scanBtn").textContent = "Run scan"; }
+async function runScan(btn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Scanning…";
+  try { await api("POST", "/api/scan"); await refresh(); }
+  catch (err) { $("gateError").textContent = err.message; }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+$("scanBtn").addEventListener("click", () => runScan($("scanBtn")));
+$("navScanBtn").addEventListener("click", () => runScan($("navScanBtn")));
+$("heroScanBtn").addEventListener("click", async () => {
+  await runScan($("heroScanBtn"));
+  $("console").scrollIntoView({ behavior: "smooth" });
+});
+$("resetBtn").addEventListener("click", () => act(async () => {
+  await api("POST", "/api/reset", { approver_role: $("approverRole").value });
+  $("dismissReason").value = "";
 }));
 $("drillBtn").addEventListener("click", () => act(async () => {
   const f = openFinding();
@@ -218,6 +272,104 @@ $("certBtn").addEventListener("click", () => act(async () => {
   a.click();
   URL.revokeObjectURL(a.href);
 }));
+
+/* ---- site interactions (own implementations of the chosen effects) ---- */
+// Split-text hero headline, staggered word rise.
+(() => {
+  const title = $("heroTitle");
+  title.innerHTML = title.textContent.trim().split(/\s+/)
+    .map((word, i) => `<span class="word"><span style="animation-delay:${i * 0.055}s">${esc(word)}</span></span>`)
+    .join(" ");
+})();
+
+// Interactive tabs: the visual morphs per tab.
+const TABS = {
+  finds: {
+    word: "SCAN", title: "Records pointing at buckets that no longer exist",
+    body: "Every record in the zone is checked. The ones pointing at S3 website endpoints get probed; everything else is left alone.",
+    list: ["Route 53 records read from the guarded zone",
+           "S3-website targets parsed, both endpoint styles",
+           "Healthy records counted, never touched"],
+  },
+  proves: {
+    word: "PROVE", title: "Two confirmations, then a claim drill",
+    body: "A finding needs the HTTP NoSuchBucket fingerprint and a HeadBucket 404 to agree. Then the drill re-creates the bucket name and serves a marker page — proof, not a guess.",
+    list: ["Both confirmations required before flagging",
+           "Marker page served on the trusted address",
+           "Evidence and timings shown on the finding"],
+  },
+  fixes: {
+    word: "FIX", title: "Quarantine with approval, restore exactly",
+    body: "A person approves at the gate. The exact original is saved before anything changes, the record leaves live DNS, and a re-scan certifies zero. Dismissal needs a written reason.",
+    list: ["Exact original saved first — restore is one click",
+           "Approver role and decision in the audit log",
+           "Re-scan to 0 with a downloadable certificate"],
+  },
+};
+function showTab(name) {
+  const tab = TABS[name];
+  document.querySelectorAll("[data-tab]").forEach((btn) =>
+    btn.setAttribute("aria-selected", String(btn.dataset.tab === name)));
+  const panel = $("tabPanel");
+  panel.dataset.tab = name;
+  $("tabWord").textContent = tab.word;
+  $("tabTitle").textContent = tab.title;
+  $("tabBody").textContent = tab.body;
+  $("tabList").innerHTML = tab.list.map((item) => `<li>${esc(item)}</li>`).join("");
+  panel.querySelectorAll("h3, .sub, .tick-list, .tab-word").forEach((el) => {
+    el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap");
+  });
+}
+document.querySelectorAll("[data-tab]").forEach((btn) =>
+  btn.addEventListener("click", () => showTab(btn.dataset.tab)));
+showTab("finds");
+
+// Pull-apart: record splits into saved original + live DNS; merge = restore.
+$("pullBtn").addEventListener("click", () => {
+  $("pullStage").classList.add("split");
+  $("pullLive").textContent = "removed from live DNS";
+  $("pullLiveSub").textContent = "address no longer claimable";
+  $("pullBtn").disabled = true;
+  $("mergeBtn").disabled = false;
+});
+$("mergeBtn").addEventListener("click", () => {
+  $("pullStage").classList.remove("split");
+  $("pullLive").textContent = "pointing at a deleted bucket";
+  $("pullLiveSub").textContent = "claimable by anyone";
+  $("pullBtn").disabled = false;
+  $("mergeBtn").disabled = true;
+});
+
+// Evidence carousel with neighbours peeking.
+const carousel = $("carousel");
+const carStep = () => Math.min(354, carousel.clientWidth * 0.8);
+$("carPrev").addEventListener("click", () =>
+  carousel.scrollBy({ left: -carStep(), behavior: "smooth" }));
+$("carNext").addEventListener("click", () =>
+  carousel.scrollBy({ left: carStep(), behavior: "smooth" }));
+
+// Spotlight cards follow the pointer.
+document.querySelectorAll(".spot").forEach((card) =>
+  card.addEventListener("pointermove", (event) => {
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+    card.style.setProperty("--my", `${event.clientY - rect.top}px`);
+  }));
+
+// Scroll reveal + pill-nav active section.
+const revealObserver = new IntersectionObserver((entries) =>
+  entries.forEach((entry) => {
+    if (entry.isIntersecting) entry.target.classList.add("in");
+  }), { threshold: 0.12 });
+document.querySelectorAll(".reveal").forEach((el) => revealObserver.observe(el));
+const navObserver = new IntersectionObserver((entries) =>
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    document.querySelectorAll("[data-nav]").forEach((link) =>
+      link.classList.toggle("active", link.dataset.nav === entry.target.id));
+  }), { rootMargin: "-40% 0px -55% 0px" });
+["overview", "how", "proof", "architecture", "console"].forEach((id) =>
+  navObserver.observe($(id)));
 
 (async () => {
   await refresh();
