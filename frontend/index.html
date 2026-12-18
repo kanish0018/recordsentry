@@ -7,7 +7,7 @@
 <meta name="description" content="RecordSentry finds Route 53 records pointing at deleted S3 website buckets, proves a stranger could claim the address, and quarantines it only after a person approves.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-state="dangling" data-scene="overview">
@@ -34,7 +34,12 @@
   <div class="hero-spotlight" aria-hidden="true"></div>
   <div class="hero-copy">
     <p class="eyebrow reveal in"><span class="live-dot"></span>Dangling DNS guard · Route 53 + S3</p>
-    <h1 class="hero-title">A deleted bucket should never leave your address <span class="accent-word">claimable.</span></h1>
+    <h1 class="hero-title" aria-label="A deleted bucket should never leave your address claimable.">
+      <span class="ht-line"><span class="ht-inner">A <em class="ht-serif">deleted</em> bucket<span class="ht-chip" aria-hidden="true">S3 website</span></span></span>
+      <span class="ht-line"><span class="ht-inner">should <span class="ht-never">never</span> leave</span></span>
+      <span class="ht-line"><span class="ht-inner">your address</span></span>
+      <span class="ht-line ht-line-last"><span class="ht-inner"><em class="ht-claim">claimable<svg class="ht-squiggle" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 C 40 3, 75 12, 112 7 S 185 4, 217 8"/></svg></em><span class="ht-dot">.</span></span></span>
+    </h1>
     <p class="hero-sub">RecordSentry finds DNS records pointing at S3 website buckets that no longer exist, proves a stranger could claim the address, then quarantines the record — only after a person approves.</p>
     <div class="meta-strip" aria-label="Scope">
       <div><span class="meta-k">Scope</span><span class="meta-v">Route 53 + S3</span></div>
