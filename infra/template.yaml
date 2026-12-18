@@ -85,12 +85,12 @@ Resources:
             - Sid: ProbeAndDrillBuckets
               Effect: Allow
               Action:
-                - s3:HeadBucket
+                - s3:ListBucket
                 - s3:CreateBucket
                 - s3:DeleteBucket
                 - s3:PutBucketWebsite
                 - s3:PutBucketPolicy
-                - s3:PutPublicAccessBlock
+                - s3:PutBucketPublicAccessBlock
                 - s3:GetObject
                 - s3:PutObject
                 - s3:DeleteObject
