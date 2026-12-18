@@ -64,9 +64,8 @@ function renderSentinel(scan, finding, dangling) {
     document.body.dataset.state = mode;
     const giant = $("giantWord");
     giant.textContent = word;
-    giant.style.animation = "none";
-    void giant.offsetWidth;
-    giant.style.animation = "";
+    giant.classList.remove("pop"); void giant.offsetWidth;
+    giant.classList.add("pop");
   }
   $("stageChip").textContent = chip;
   $("stageCaption").textContent = caption;
@@ -308,8 +307,14 @@ const TABS = {
 };
 function showTab(name) {
   const tab = TABS[name];
-  document.querySelectorAll("[data-tab]").forEach((btn) =>
-    btn.setAttribute("aria-selected", String(btn.dataset.tab === name)));
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.setAttribute("aria-selected", String(btn.dataset.tab === name));
+    if (btn.dataset.tab === name) {
+      const thumb = $("tabThumb");
+      thumb.style.left = btn.offsetLeft + "px";
+      thumb.style.width = btn.offsetWidth + "px";
+    }
+  });
   const panel = $("tabPanel");
   panel.dataset.tab = name;
   $("tabWord").textContent = tab.word;
@@ -340,13 +345,7 @@ $("mergeBtn").addEventListener("click", () => {
   $("mergeBtn").disabled = true;
 });
 
-// Evidence carousel with neighbours peeking.
-const carousel = $("carousel");
-const carStep = () => Math.min(354, carousel.clientWidth * 0.8);
-$("carPrev").addEventListener("click", () =>
-  carousel.scrollBy({ left: -carStep(), behavior: "smooth" }));
-$("carNext").addEventListener("click", () =>
-  carousel.scrollBy({ left: carStep(), behavior: "smooth" }));
+// Evidence carousel handled below (transform-based, neighbours peeking).
 
 // Spotlight cards follow the pointer.
 document.querySelectorAll(".spot").forEach((card) =>
@@ -375,3 +374,163 @@ const navObserver = new IntersectionObserver((entries) =>
   await refresh();
   if (!state.scan) { await api("POST", "/api/scan"); await refresh(); }
 })().catch((err) => { $("gateError").textContent = err.message; });
+
+/* ---- premium interactions: theme, swap preview, drag physics, magnetic,
+   carousel, marquee, count-ups, scroll progress (own implementations) ---- */
+// Theme toggle (light primary, per product direction).
+$("themeToggle").addEventListener("click", () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+});
+
+// CTA scan mirrors hero scan.
+$("ctaScanBtn").addEventListener("click", async () => {
+  await runScan($("ctaScanBtn"));
+  $("console").scrollIntoView({ behavior: "smooth" });
+});
+
+// Swap preview: cycles the sentinel through its three states as a labelled
+// preview, then hands control back to the live console state.
+const PREVIEW = [
+  ["dangling", "DANGLING", "Preview — a record points at a deleted bucket."],
+  ["waiting", "WAITING", "Preview — takeover proven, waiting at the human gate."],
+  ["zero", "ZERO", "Preview — quarantined, re-scanned, certified zero."],
+];
+let previewTimer = null, previewIdx = 0;
+$("swapBtn").addEventListener("click", () => {
+  clearTimeout(previewTimer);
+  const [mode, word, caption] = PREVIEW[previewIdx++ % PREVIEW.length];
+  document.body.dataset.state = mode;
+  const giant = $("giantWord");
+  giant.textContent = word;
+  giant.classList.remove("pop"); void giant.offsetWidth; giant.classList.add("pop");
+  $("stageCaption").textContent = caption;
+  $("swapLabel").textContent = "Previewing — live state returns in 4s";
+  previewTimer = setTimeout(() => {
+    $("swapLabel").textContent = "Preview the states";
+    if (state) render();
+  }, 4000);
+});
+
+// Drag/pull the sentinel: spring physics (mass/tension/friction model),
+// squash-and-stretch while pulling; a hard pull tears off the quarantine
+// clone, clicking the sentinel merges it back.
+(() => {
+  const el = $("sentinel"), clone = $("clone");
+  let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, dragging = false, raf = null, torn = false;
+  const spring = () => {
+    const k = dragging ? 0.32 : 0.055, damp = dragging ? 0.72 : 0.86;
+    vx = (vx + (tx - x) * k) * damp; vy = (vy + (ty - y) * k) * damp;
+    x += vx; y += vy;
+    const stretch = Math.min(0.34, Math.hypot(x, y) / 520);
+    const ang = Math.atan2(y, x);
+    el.style.transform =
+      `translate(${x}px,${y}px) rotate(${x * 0.045}deg) ` +
+      `scale(${1 + stretch * Math.abs(Math.cos(ang))},${1 + stretch * Math.abs(Math.sin(ang))})`;
+    if (!dragging && Math.hypot(x, y) > 118 && !torn) {
+      torn = true; clone.hidden = false; clone.classList.remove("leaving");
+      $("stageCaption").textContent =
+        "Pulled apart — that piece is the quarantine copy. Click the sentinel to merge it back.";
+    }
+    if (dragging || Math.hypot(vx, vy) > 0.08 || Math.hypot(x - tx, y - ty) > 0.4) {
+      raf = requestAnimationFrame(spring);
+    } else { raf = null; }
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(spring); };
+  let startX = 0, startY = 0, moved = 0;
+  el.addEventListener("pointerdown", (e) => {
+    dragging = true; moved = 0; startX = e.clientX - tx; startY = e.clientY - ty;
+    el.setPointerCapture(e.pointerId); kick();
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    tx = Math.max(-190, Math.min(190, e.clientX - startX));
+    ty = Math.max(-130, Math.min(130, e.clientY - startY));
+    moved = Math.max(moved, Math.hypot(tx, ty)); kick();
+  });
+  const release = () => {
+    if (!dragging) return;
+    dragging = false;
+    if (moved < 6 && torn) {           // click = merge back
+      torn = false; clone.classList.add("leaving");
+      setTimeout(() => { clone.hidden = true; }, 540);
+      if (state) render();
+    }
+    tx = 0; ty = 0; kick();
+  };
+  el.addEventListener("pointerup", release);
+  el.addEventListener("pointercancel", release);
+  // Idle float via the same spring when untouched.
+  let t0 = performance.now();
+  const idle = (now) => {
+    if (!dragging && Math.hypot(x, y) < 2) {
+      const t = (now - t0) / 1000;
+      el.style.transform = `translateY(${Math.sin(t * 1.25) * 11}px) rotate(${Math.sin(t * 0.9) * 1.4}deg)`;
+    }
+    requestAnimationFrame(idle);
+  };
+  requestAnimationFrame(idle);
+})();
+
+// Pupil follows the pointer.
+document.addEventListener("pointermove", (e) => {
+  const pupil = $("eyePupil"); if (!pupil) return;
+  const r = $("sentinel").getBoundingClientRect();
+  const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
+  const dy = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
+  pupil.style.transform = `translate(${Math.max(-11,Math.min(11,dx*26))}px,${Math.max(-9,Math.min(9,dy*22))}px)`;
+});
+
+// Magnetic buttons.
+document.querySelectorAll(".magnetic").forEach((btn) => {
+  btn.addEventListener("pointermove", (e) => {
+    const r = btn.getBoundingClientRect();
+    btn.style.transform =
+      `translate(${(e.clientX - r.left - r.width / 2) * 0.22}px,` +
+      `${(e.clientY - r.top - r.height / 2) * 0.34 - 2}px)`;
+  });
+  btn.addEventListener("pointerleave", () => { btn.style.transform = ""; });
+});
+
+// Transform carousel: centre card full size, neighbours peek.
+(() => {
+  const track = $("carousel"), cards = [...track.children], dots = $("carDots");
+  let idx = 2;
+  cards.forEach((_, i) => {
+    const d = document.createElement("span");
+    d.addEventListener("click", () => { idx = i; layout(); });
+    dots.appendChild(d);
+  });
+  function layout() {
+    const card = cards[0], gap = 20;
+    const w = card.offsetWidth + gap;
+    const view = track.parentElement.clientWidth;
+    track.style.transform = `translateX(${view / 2 - w * idx - card.offsetWidth / 2}px)`;
+    cards.forEach((c, i) => c.classList.toggle("active", i === idx));
+    [...dots.children].forEach((d, i) => d.classList.toggle("on", i === idx));
+  }
+  $("carPrev").addEventListener("click", () => { idx = (idx - 1 + cards.length) % cards.length; layout(); });
+  $("carNext").addEventListener("click", () => { idx = (idx + 1) % cards.length; layout(); });
+  window.addEventListener("resize", layout);
+  layout();
+  setInterval(() => { if (!document.hidden) { idx = (idx + 1) % cards.length; layout(); } }, 5200);
+})();
+
+// Marquee: duplicate track content for a seamless loop.
+$("marqueeTrack").innerHTML += $("marqueeTrack").innerHTML;
+
+// Bento count-ups on reveal.
+const countObserver = new IntersectionObserver((entries) =>
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    const el = entry.target;
+    countTo(el, Number(el.dataset.count), 1100);
+    countObserver.unobserve(el);
+  }), { threshold: 0.5 });
+document.querySelectorAll("[data-count]").forEach((el) => countObserver.observe(el));
+
+// Scroll progress bar.
+document.addEventListener("scroll", () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  $("scrollProgress").style.width = (max > 0 ? (scrollY / max) * 100 : 0) + "%";
+}, { passive: true });
