@@ -7,6 +7,7 @@ Routes (all JSON):
   POST /api/findings/{id}/approve approve + quarantine (body: approver_role)
   POST /api/findings/{id}/dismiss dismiss (body: approver_role, reason)
   POST /api/quarantine/{id}/restore  restore exact original
+  POST /api/reset                 demo reset: every finding back to open
   GET  /api/certificate           re-scan certificate numbers
 
 Mode is chosen by environment: ``RECORDSENTRY_MODE=aws`` uses real Route 53 /
@@ -73,6 +74,8 @@ def route(method: str, path: str, body: dict) -> tuple[int, dict]:
             return 200, service.state()
         if method == "POST" and path == "/api/scan":
             return 200, service.scan()
+        if method == "POST" and path == "/api/reset":
+            return 200, service.reset_demo(role)
         if method == "GET" and path == "/api/certificate":
             return 200, service.certificate()
         match = re.fullmatch(r"/api/findings/([\w-]+)/(drill|approve|dismiss)", path)

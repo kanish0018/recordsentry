@@ -97,6 +97,43 @@ class FullFlow(unittest.TestCase):
                                     "Bucket is being rebuilt this week")
         self.assertEqual(dismissed["status"], "dismissed")
 
+    def test_demo_reset_loop_twice(self):
+        # Judge 1 dismisses; judge 2 must still get the full flow, and the
+        # reset after quarantine must reopen it again for judge 3.
+        service, zone, buckets = make_service()
+        finding = service.scan()["findings"][0]
+        self.assertTrue(service.claim_drill(finding["id"])["proven"])
+        service.dismiss(finding["id"], "Security Lead (role)",
+                        "Bucket is being rebuilt this week")
+        # Dismissal survives a plain scan, and the drill bucket is serving.
+        self.assertEqual(service.scan()["summary"]["dangling"], 0)
+
+        reset = service.reset_demo("Security Lead (role)")
+        self.assertEqual(reset["summary"]["dangling"], 1)
+        self.assertFalse(buckets.exists("demo.dangleguard.cc.cd"))
+        reopened = reset["findings"][0]
+        self.assertEqual(reopened["status"], "open")
+        self.assertIsNone(reopened["drill"])
+
+        self.assertTrue(service.claim_drill(finding["id"])["proven"])
+        outcome = service.approve_and_quarantine(finding["id"],
+                                                 "Security Lead (role)")
+        self.assertEqual(outcome["rescan"]["dangling"], 0)
+        restored = service.restore(finding["id"], "Security Lead (role)")
+        self.assertEqual(restored["original_record"], finding["record"])
+        self.assertEqual(service.scan()["summary"]["dangling"], 1)
+
+        # Quarantine again, then reset (not restore) reopens the demo.
+        service.approve_and_quarantine(finding["id"], "Security Lead (role)")
+        self.assertNotIn("demo.dangleguard.cc.cd.",
+                         [r["Name"] for r in zone.list_records()])
+        reset = service.reset_demo("Security Lead (role)")
+        self.assertEqual(reset["summary"]["dangling"], 1)
+        self.assertIn("demo.dangleguard.cc.cd.",
+                      [r["Name"] for r in zone.list_records()])
+        events = [e["event"] for e in service.state()["audit"]]
+        self.assertEqual(events.count("reset"), 2)
+
     def test_audit_trail_covers_every_step(self):
         service, _, _ = make_service()
         finding = service.scan()["findings"][0]

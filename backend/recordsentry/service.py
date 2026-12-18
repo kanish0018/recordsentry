@@ -218,6 +218,42 @@ class RecordSentryService:
         )
         return quarantine
 
+    # -- demo reset ------------------------------------------------------------
+    def reset_demo(self, approver_role: str) -> dict:
+        """Return every finding to open so the next person gets the full flow.
+
+        Covers all three ways a run can end: quarantined (the exact original
+        record is restored), dismissed (the dismissal is cleared, the audit
+        row stays), and drill-proven (our marker bucket is deleted so the
+        name dangles again). Only a bucket this service created in a drill
+        is ever deleted here.
+        """
+        reset_names = []
+        for finding in self.store.list_findings():
+            quarantine = self.store.get_quarantine(finding["id"])
+            if quarantine and quarantine["status"] == "quarantined":
+                self.zone.upsert_record(quarantine["original_record"])
+                quarantine["status"] = "restored"
+                quarantine["restored_at"] = _now()
+                quarantine["restored_by_role"] = approver_role
+                self.store.put_quarantine(quarantine)
+            if finding.get("drill") and finding["drill"].get("proven") \
+                    and self.buckets.exists(finding["bucket"]):
+                self.buckets.delete(finding["bucket"])
+            finding["status"] = "open"
+            finding["drill"] = None
+            finding.pop("dismissal", None)
+            self.store.put_finding(finding)
+            reset_names.append(finding["record"]["Name"])
+        self._audit(
+            "reset",
+            f"Demo reset by {approver_role}: {len(reset_names)} finding(s) "
+            f"returned to open ({', '.join(reset_names) or 'none'}).",
+        )
+        result = self.scan()
+        return {"reset": reset_names, "summary": result["summary"],
+                "findings": result["findings"]}
+
     # -- views ---------------------------------------------------------------
     def state(self) -> dict:
         return {
