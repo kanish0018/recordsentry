@@ -587,3 +587,79 @@ html[data-theme="dark"] .stage{background:radial-gradient(120% 90% at 50% 0%,col
 .swap-bar .btn,.clone-bar .btn{border-radius:999px}
 .stage-chip{border-radius:999px;background:rgba(255,255,255,.75);backdrop-filter:blur(6px)}
 html[data-theme="dark"] .stage-chip{background:rgba(10,28,48,.7)}
+
+/* ---- Day 3: performance + Jellico-style scroll experience + background ----
+   Own implementation. Scene wash, travelling companion, scroll-velocity
+   squash, staggered spring reveals, giant parallax scene words. */
+:root{--scene:#f43f5e;--scene-soft:#fff1f2;--vel:0}
+body[data-scene="how"]{--scene:#2563eb;--scene-soft:#eff6ff}
+body[data-scene="proof"]{--scene:#d97706;--scene-soft:#fffbeb}
+body[data-scene="architecture"]{--scene:#0f766e;--scene-soft:#f0fdfa}
+body[data-scene="console"]{--scene:var(--state);--scene-soft:var(--state-soft)}
+body[data-scene="faq"]{--scene:#9333ea;--scene-soft:#faf5ff}
+body[data-scene="cta"]{--scene:#059669;--scene-soft:#ecfdf5}
+#bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.9}
+.bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(color-mix(in srgb,var(--scene) 7%,transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb,var(--scene) 7%,transparent) 1px,transparent 1px);
+  background-size:56px 56px;
+  -webkit-mask-image:radial-gradient(90% 70% at 50% 18%,#000,transparent 92%);
+          mask-image:radial-gradient(90% 70% at 50% 18%,#000,transparent 92%);
+  transition:background .8s}
+main,header,footer{position:relative;z-index:1}
+.section{position:relative}
+.scene-word{position:absolute;right:8px;top:26px;z-index:0;pointer-events:none;
+  font-family:"Bagel Fat One",var(--display);font-size:clamp(64px,9vw,128px);line-height:1;
+  color:color-mix(in srgb,var(--scene) 13%,transparent);
+  transform:translateY(calc(var(--py,0)*1px));will-change:transform;transition:color .8s}
+.section>*{position:relative;z-index:1}
+.section>.scene-word{position:absolute;z-index:0}
+/* staggered spring reveals */
+.reveal{transform:translateY(26px) scale(.985);transition:opacity .7s var(--ease),transform .7s var(--spring);transition-delay:calc(var(--i,0)*70ms)}
+.reveal.in{transform:none}
+/* nav sags a little with scroll velocity (transform set from JS var) */
+.pill-nav{transform:translateY(calc(var(--vel)*.35px));backdrop-filter:blur(8px)}
+/* travelling companion sentinel */
+#companion{position:fixed;right:22px;bottom:22px;z-index:65;display:flex;flex-direction:column;align-items:center;gap:5px;
+  background:none;border:0;cursor:pointer;padding:6px;opacity:0;pointer-events:none;
+  transform:translateY(26px) scale(.8);transition:opacity .45s var(--ease),transform .55s var(--spring)}
+#companion.on{opacity:1;pointer-events:auto;transform:none}
+.comp-blob{position:relative;width:62px;height:62px;display:block;
+  border-radius:46% 54% 52% 48%/52% 46% 54% 48%;
+  background:radial-gradient(circle at 34% 24%,#fff8,color-mix(in srgb,var(--scene) 55%,#fff) 38%,var(--scene) 82%);
+  box-shadow:inset 0 3px 7px rgba(255,255,255,.85),0 18px 28px -14px color-mix(in srgb,var(--scene) 65%,transparent);
+  animation:morph 6s ease-in-out infinite;transition:background .7s}
+.comp-eyes{position:absolute;left:50%;top:24px;width:30px;height:12px;transform:translateX(-50%)}
+.comp-eyes::before,.comp-eyes::after{content:"";position:absolute;top:0;width:8px;height:11px;border-radius:50%;background:#221318;box-shadow:inset 2px 2px 0 #fff}
+.comp-eyes::before{left:0}.comp-eyes::after{right:0}
+.comp-mouth{position:absolute;left:50%;top:40px;width:20px;height:10px;transform:translateX(-50%);
+  border-bottom:3.5px solid rgba(34,19,24,.7);border-radius:50%}
+.comp-word{font-family:"Bagel Fat One",var(--display);font-size:12px;letter-spacing:.06em;color:var(--scene);transition:color .7s;
+  text-shadow:0 1px 0 #fff,0 0 12px #fff}
+/* scenario cards flip when centred in view, not only on hover */
+.scenario.centred.flip-red{background:var(--red);color:#fff}
+.scenario.centred.flip-amber{background:var(--amber);color:#fff}
+.scenario.centred.flip-green{background:var(--green);color:#fff}
+.scenario.centred p,.scenario.centred .scenario-tag{color:rgba(255,255,255,.88)}
+.scenario.centred h3{color:#fff}
+.scenario.centred .chat-bubble{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
+.scenario.centred .scenario-out{border-color:rgba(255,255,255,.35)}
+/* steps light up as you scroll through them */
+.step{opacity:.55;transition:opacity .5s,background .3s,transform .5s var(--spring)}
+.step.lit{opacity:1;transform:translateY(-4px)}
+.step.lit .step-num{color:var(--scene)}
+/* perf: hidden SVG body parts must not paint under WebGL */
+.sentinel.webgl-on .blob-body,.sentinel.webgl-on .blob-inner,.sentinel.webgl-on .blob-shade,
+.sentinel.webgl-on .gloss-main,.sentinel.webgl-on .gloss-dot,.sentinel.webgl-on .rim,
+.sentinel.webgl-on .droplets,.sentinel.webgl-on .ground-shadow{display:none}
+.stage-chip{backdrop-filter:none;background:rgba(255,255,255,.88)}
+@media(max-width:760px){
+  #companion{right:12px;bottom:12px}.comp-blob{width:50px;height:50px}
+  .comp-eyes{top:19px}.comp-mouth{top:33px}
+  .scene-word{font-size:56px;top:14px}
+  .bg-grid{background-size:40px 40px}
+}
+@media(prefers-reduced-motion:reduce){
+  #companion{transition:none}.scene-word{transform:none}
+}

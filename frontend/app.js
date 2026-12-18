@@ -412,6 +412,7 @@ $("swapBtn").addEventListener("click", () => {
 // Drag/pull the sentinel: spring physics (mass/tension/friction model),
 // squash-and-stretch while pulling; a hard pull tears off the quarantine
 // clone, clicking the sentinel merges it back.
+window.__pose = { x: 0, y: 0, sx: 1, visible: true };
 (() => {
   const el = $("sentinel"), clone = $("clone");
   let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, dragging = false, raf = null, torn = false;
@@ -424,6 +425,8 @@ $("swapBtn").addEventListener("click", () => {
     el.style.transform =
       `translate(${x}px,${y}px) rotate(${x * 0.045}deg) ` +
       `scale(${1 + stretch * Math.abs(Math.cos(ang))},${1 + stretch * Math.abs(Math.sin(ang))})`;
+    window.__pose.x = x; window.__pose.y = y;
+    window.__pose.sx = 1 + stretch * Math.abs(Math.cos(ang));
     if (!dragging && Math.hypot(x, y) > 118 && !torn) {
       torn = true; clone.hidden = false; clone.classList.remove("leaving");
       $("stageCaption").textContent =
@@ -460,19 +463,35 @@ $("swapBtn").addEventListener("click", () => {
   // Idle float via the same spring when untouched.
   let t0 = performance.now();
   const idle = (now) => {
-    if (!dragging && Math.hypot(x, y) < 2) {
+    if (window.__pose.visible && !document.hidden &&
+        !dragging && Math.hypot(x, y) < 2) {
       const t = (now - t0) / 1000;
-      el.style.transform = `translateY(${Math.sin(t * 1.25) * 11}px) rotate(${Math.sin(t * 0.9) * 1.4}deg)`;
+      const fy = Math.sin(t * 1.25) * 11 + (window.__sag || 0);
+      el.style.transform = `translateY(${fy}px) rotate(${Math.sin(t * 0.9) * 1.4}deg) scale(${1 + Math.abs(window.__sag || 0) * 0.0016},${1 - Math.abs(window.__sag || 0) * 0.0022})`;
+      window.__pose.y = fy; window.__pose.x = 0; window.__pose.sx = 1;
     }
     requestAnimationFrame(idle);
   };
   requestAnimationFrame(idle);
+  new IntersectionObserver((es) => es.forEach((e) => {
+    window.__pose.visible = e.isIntersecting;
+  }), { rootMargin: "120px" }).observe(el);
 })();
 
 // Pupil + glint follow the pointer; the eye leans toward it.
+let pupilRect = null, pupilQueued = false, pupilEvent = null;
+addEventListener("scroll", () => { pupilRect = null; }, { passive: true });
+addEventListener("resize", () => { pupilRect = null; });
 document.addEventListener("pointermove", (e) => {
-  const pupil = $("eyePupil"); if (!pupil) return;
-  const r = $("sentinel").getBoundingClientRect();
+  pupilEvent = e;
+  if (pupilQueued || !window.__pose.visible) return;
+  pupilQueued = true;
+  requestAnimationFrame(() => { pupilQueued = false; movePupil(pupilEvent); });
+}, { passive: true });
+function movePupil(e) {
+  const pupil = $("eyePupil"); if (!pupil || !e) return;
+  if (!pupilRect) pupilRect = $("sentinel").getBoundingClientRect();
+  const r = pupilRect;
   const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
   const dy = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
   const px = Math.max(-12, Math.min(12, dx * 30));
@@ -480,7 +499,7 @@ document.addEventListener("pointermove", (e) => {
   pupil.style.transform = `translate(${px}px,${py}px)`;
   const glint = $("eyeGlint");
   if (glint) glint.style.transform = `translate(${px * 0.85}px,${py * 0.85}px)`;
-});
+}
 
 // Custom cursor (dot + spring-trailing ring, grows on hoverables, "drag"
 // label on the sentinel), subtle trail particles, hero spotlight glow.
@@ -492,7 +511,6 @@ document.addEventListener("pointermove", (e) => {
   const dot = $("cursorDot"), ring = $("cursorRing"), label = $("cursorLabel");
   const hero = $("overview");
   let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my, raf = null;
-  let lastTrail = 0;
   const loop = () => {
     rx += (mx - rx) * 0.16; ry += (my - ry) * 0.16;
     ring.style.transform = `translate(${rx}px,${ry}px)`;
@@ -510,15 +528,6 @@ document.addEventListener("pointermove", (e) => {
     if (inHero) {
       hero.style.setProperty("--hx", `${((mx - hr.left) / hr.width) * 100}%`);
       hero.style.setProperty("--hy", `${((my - hr.top) / hr.height) * 100}%`);
-    }
-    if (e.timeStamp - lastTrail > 90) {
-      lastTrail = e.timeStamp;
-      const p = document.createElement("span");
-      p.className = "cursor-trail";
-      const size = 4 + Math.random() * 5;
-      p.style.cssText = `left:${mx}px;top:${my}px;width:${size}px;height:${size}px`;
-      document.body.appendChild(p);
-      setTimeout(() => p.remove(), 780);
     }
   }, { passive: true });
   document.addEventListener("pointerdown", () => document.body.classList.add("cursor-down"));
@@ -566,7 +575,10 @@ document.querySelectorAll(".magnetic").forEach((btn) => {
   $("carNext").addEventListener("click", () => { idx = (idx + 1) % cards.length; layout(); });
   window.addEventListener("resize", layout);
   layout();
-  setInterval(() => { if (!document.hidden) { idx = (idx + 1) % cards.length; layout(); } }, 5200);
+  let carVisible = false;
+  new IntersectionObserver((es) => es.forEach((e) => { carVisible = e.isIntersecting; }))
+    .observe(track.parentElement);
+  setInterval(() => { if (!document.hidden && carVisible) { idx = (idx + 1) % cards.length; layout(); } }, 5200);
 })();
 
 // Marquee: duplicate track content for a seamless loop.
@@ -800,11 +812,11 @@ document.addEventListener("keydown", (e) => {
 (function jellyGL() {
   const canvas = $("jellyCanvas"), host = $("sentinel");
   if (!canvas || !host) return;
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: true });
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "high-performance", depth: false, stencil: false });
   if (!gl) return;
   const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const fs = `
-precision highp float;
+precision mediump float;
 uniform vec2 uRes; uniform float uTime; uniform vec3 uCol; uniform vec3 uDeep;
 uniform vec2 uDrag; uniform float uClone; uniform float uSquash;
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
@@ -818,9 +830,9 @@ void main(){
   float wob=sin(atan(q.y,q.x)*3.+t*2.2)*.012+sin(atan(q.y,q.x)*5.-t*3.1)*.007;
   float d=blob(q,vec2(0.),.54+wob);
   // orbiting droplets merge into the body like metaballs
-  for(int i=0;i<5;i++){
+  for(int i=0;i<3;i++){
     float fi=float(i);
-    float a=t*(.35+fi*.07)+fi*2.4;
+    float a=t*(.35+fi*.09)+fi*2.7;
     vec2 dc=c+vec2(cos(a)*(.72+.05*sin(t+fi)),sin(a)*.58+.04*cos(t*1.3+fi));
     d=smin(d,blob(uv,dc,.035+.015*sin(fi*3.+t*2.)),.07);
   }
@@ -876,15 +888,25 @@ void main(){
   };
   let col = PAL.dangling[0].slice(), deep = PAL.dangling[1].slice(), cloneAmt = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let quality = 1;
   function resize() {
-    const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const r = canvas.getBoundingClientRect(),
+      dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1 : 1.25) * quality;
     canvas.width = Math.max(2, r.width * dpr); canvas.height = Math.max(2, r.height * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
   resize(); addEventListener("resize", resize);
   host.classList.add("webgl-on");
   const t0 = performance.now();
+  let lastFrame = 0;
   (function frame(now) {
+    requestAnimationFrame(frame);
+    if (!window.__pose.visible || document.hidden) return;
+    if (now - lastFrame < 15) return;   // cap ~60fps, skip duplicate ticks
+    // adaptive quality: sustained slow frames shrink the render target
+    const gap = now - lastFrame; lastFrame = now;
+    if (gap > 34 && quality > .7) { quality = Math.max(.7, quality * .82); resize(); }
+    else if (gap < 17.5 && quality < 1) { quality = Math.min(1, quality * 1.06); resize(); }
     const target = PAL[document.body.dataset.state] || PAL.dangling;
     for (let i = 0; i < 3; i++) {
       col[i] += (target[0][i] - col[i]) * .045;
@@ -892,16 +914,14 @@ void main(){
     }
     const cloneEl = $("clone");
     cloneAmt += (((cloneEl && !cloneEl.hidden) ? 1 : 0) - cloneAmt) * .06;
-    const m = new DOMMatrixReadOnly(getComputedStyle(host).transform);
-    const w = host.offsetWidth || 330;
+    const pose = window.__pose, w = 330;
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform1f(U.uTime, reduced ? 0 : (now - t0) / 1000);
     gl.uniform3fv(U.uCol, col); gl.uniform3fv(U.uDeep, deep);
-    gl.uniform2f(U.uDrag, m.e / w * .35, -m.f / w * .35);
+    gl.uniform2f(U.uDrag, pose.x / w * .35, -pose.y / w * .35);
     gl.uniform1f(U.uClone, cloneAmt);
-    gl.uniform1f(U.uSquash, Math.max(-.18, Math.min(.3, (m.a - 1) * .8)));
+    gl.uniform1f(U.uSquash, Math.max(-.18, Math.min(.3, (pose.sx - 1) * .8)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    requestAnimationFrame(frame);
   })(t0);
   // GSAP elastic morph on swap, when the library loaded.
   const swap = $("swapBtn");
@@ -911,4 +931,209 @@ void main(){
       gsap.fromTo("#giantWord", { y: 14, opacity: .2 }, { y: 0, opacity: 1, duration: .55, ease: "power3.out", clearProps: "all" });
     });
   }
+})();
+
+/* ---- Jellico-style scroll experience (own implementation, credited in
+   README): the page is a sequence of scenes; scrolling travels the
+   sentinel companion through them, scene colour washes the background,
+   giant words parallax, velocity squashes the jelly and sags the nav,
+   cards stagger in on springs. No page-transition wipes. ---- */
+(() => {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const SCENES = {
+    overview: ["DANGLING", [.98,.30,.42]], how: ["SCAN", [.15,.39,.92]],
+    proof: ["PROVE", [.85,.47,.02]], architecture: ["BUILD", [.05,.46,.43]],
+    console: ["RUN", null], faq: ["ASK", [.58,.20,.92]], cta: ["ZERO", [.02,.62,.41]],
+  };
+  const comp = $("companion"), compWord = $("compWord");
+  window.__sceneCol = SCENES.overview[1];
+  window.__sag = 0;
+
+  // stagger index for reveal children inside grids
+  document.querySelectorAll(".steps,.scenario-grid,.bento,.arch,.faq").forEach((grid) =>
+    [...grid.children].forEach((el, i) => {
+      el.classList.add("reveal"); el.style.setProperty("--i", i % 6);
+      revealObserver.observe(el);
+    }));
+
+  // scene tracking: section crossing the middle of the viewport wins
+  const sceneEls = [...document.querySelectorAll("[data-scene]")];
+  const setScene = (name) => {
+    if (document.body.dataset.scene === name) return;
+    document.body.dataset.scene = name;
+    const [word, col] = SCENES[name] || SCENES.overview;
+    compWord.textContent = name === "console" || name === "overview"
+      ? (document.body.dataset.state || "dangling").toUpperCase() : word;
+    if (col) window.__sceneCol = col;
+    comp.classList.toggle("on", name !== "overview");
+    comp.animate(
+      [{ transform: "translateY(10px) scale(.82)" }, { transform: "translateY(0) scale(1)" }],
+      { duration: reduced ? 1 : 620, easing: "cubic-bezier(.34,1.56,.64,1)" });
+  };
+  const sceneObs = new IntersectionObserver((entries) =>
+    entries.forEach((e) => { if (e.isIntersecting) setScene(e.target.dataset.scene); }),
+    { rootMargin: "-42% 0px -50% 0px" });
+  sceneEls.forEach((el) => sceneObs.observe(el));
+  comp.addEventListener("click", () => scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }));
+
+  // steps + scenarios light/flip as they pass the centre (scroll story)
+  const centreObs = new IntersectionObserver((entries) =>
+    entries.forEach((e) => {
+      e.target.classList.toggle("lit", e.isIntersecting);
+      e.target.classList.toggle("centred", e.isIntersecting);
+    }), { rootMargin: "-38% 0px -38% 0px" });
+  document.querySelectorAll(".step,.scenario").forEach((el) => centreObs.observe(el));
+
+  // architecture boxes light sequentially while the section scrolls by
+  const archBoxes = [...document.querySelectorAll(".arch-box")];
+  let archTimer = null;
+  new IntersectionObserver((entries) => entries.forEach((e) => {
+    clearInterval(archTimer);
+    if (!e.isIntersecting || reduced) return;
+    let i = 0;
+    archTimer = setInterval(() => {
+      archBoxes.forEach((b, j) => b.classList.toggle("lit", j === i % archBoxes.length));
+      i++;
+    }, 900);
+  }), { threshold: .35 }).observe(document.querySelector(".arch"));
+
+  // scroll velocity: squash jelly, sag nav, parallax scene words, progress
+  const words = [...document.querySelectorAll(".scene-word")];
+  let lastY = scrollY, vel = 0, ticking = false;
+  const onScroll = () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = scrollY, d = y - lastY; lastY = y;
+      vel = vel * .72 + Math.max(-90, Math.min(90, d)) * .28;
+      window.__sag = reduced ? 0 : Math.max(-26, Math.min(26, vel * .55));
+      document.documentElement.style.setProperty("--vel", reduced ? 0 : Math.max(-14, Math.min(14, vel * .3)).toFixed(1));
+      const max = document.documentElement.scrollHeight - innerHeight;
+      $("scrollProgress").style.width = (max > 0 ? (y / max) * 100 : 0) + "%";
+      if (!reduced) words.forEach((w) => {
+        const r = w.parentElement.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight) return;
+        w.style.setProperty("--py", ((r.top - innerHeight / 2) * -.08).toFixed(1));
+      });
+      // companion squash follows velocity, springs back via CSS var decay
+      comp.querySelector(".comp-blob").style.transform =
+        `scale(${1 + Math.abs(vel) * .0016},${1 - Math.abs(vel) * .0022}) translateY(${vel * .12}px)`;
+    });
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  setInterval(() => { // velocity decay so squash/sag settle
+    if (Math.abs(vel) < .4) { vel = 0; window.__sag = 0; return; }
+    vel *= .82; window.__sag = Math.max(-26, Math.min(26, vel * .55));
+    document.documentElement.style.setProperty("--vel", Math.max(-14, Math.min(14, vel * .3)).toFixed(1));
+    comp.querySelector(".comp-blob").style.transform =
+      `scale(${1 + Math.abs(vel) * .0016},${1 - Math.abs(vel) * .0022}) translateY(${vel * .12}px)`;
+  }, 50);
+
+  // smooth wheel (desktop fine pointers): lerp target, synced with rAF so
+  // background/character move in the same beat as the page. Keys, touch,
+  // scrollbar and anchors stay native.
+  if (!reduced && matchMedia("(hover:hover) and (pointer:fine)").matches) {
+    let target = null, current = 0, raf = null;
+    const step = () => {
+      current += (target - current) * .14;
+      if (Math.abs(target - current) < .6) { current = target; }
+      scrollTo({ top: current, behavior: "instant" });
+      if (current !== target) raf = requestAnimationFrame(step);
+      else { raf = null; target = null; }
+    };
+    addEventListener("wheel", (e) => {
+      if (e.ctrlKey || e.shiftKey || e.defaultPrevented ||
+          Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      const max = document.documentElement.scrollHeight - innerHeight;
+      if (target === null) { target = current = scrollY; }
+      const by = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight * .9 : 1);
+      target = Math.max(0, Math.min(max, target + by));
+      if (!raf) raf = requestAnimationFrame(step);
+    }, { passive: false });
+    // native jumps (anchors/keys) cancel the lerp
+    addEventListener("keydown", () => { target = null; });
+    document.addEventListener("click", (e) => {
+      if (e.target.closest('a[href^="#"]')) target = null;
+    });
+  }
+})();
+
+/* ---- premium background: low-res shader gradient mesh + droplet field.
+   Renders at ~30fps into a tiny canvas, colour follows scene/state,
+   drifts with scroll. Pauses when the tab is hidden. ---- */
+(() => {
+  const canvas = $("bgCanvas"); if (!canvas) return;
+  const gl = canvas.getContext("webgl", { alpha: false, antialias: false,
+    depth: false, stencil: false, powerPreference: "low-power" });
+  if (!gl) { canvas.remove(); return; }
+  const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  const fs = `
+precision mediump float;
+uniform vec2 uRes; uniform float uTime; uniform vec3 uCol; uniform float uScroll; uniform float uDark;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){
+  vec2 uv=gl_FragCoord.xy/uRes;
+  float t=uTime*.05;
+  vec3 base=mix(vec3(.985,.99,1.),vec3(.02,.07,.13),uDark);
+  float m=0.;
+  m+=.55*exp(-3.2*length(uv-vec2(.82+ .08*sin(t),.92-uScroll*.15)));
+  m+=.40*exp(-3.8*length(uv-vec2(.08,.18+.06*cos(t*1.3)+uScroll*.10)));
+  m+=.30*exp(-4.5*length(uv-vec2(.55+.10*sin(t*.7+2.),.45)));
+  vec3 col=mix(base,mix(uCol,vec3(1.),.72),clamp(m,0.,1.)*.38*(1.-uDark*.55));
+  // droplet field: soft dots drifting up with scroll
+  vec2 g=uv*vec2(26.,16.)+vec2(0.,uScroll*2.2+t*1.4);
+  vec2 id=floor(g), f=fract(g)-.5;
+  float h=hash(id);
+  float dot1=smoothstep(.10,.02,length(f-vec2(h-.5,fract(h*7.)-.5)*.5))*step(.72,h);
+  col=mix(col,uCol,dot1*.09);
+  // gentle vignette
+  col*=1.-.10*length(uv-.5);
+  gl_FragColor=vec4(col,1.);
+}`;
+  function sh(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+  }
+  const prog = gl.createProgram();
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  if (!v || !f) { canvas.remove(); return; }
+  gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { canvas.remove(); return; }
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p");
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = {};
+  ["uRes","uTime","uCol","uScroll","uDark"].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function resize() {
+    // tiny render target, CSS stretches it — soft mesh needs no pixels
+    canvas.width = Math.min(420, Math.max(160, innerWidth >> 2));
+    canvas.height = Math.min(300, Math.max(120, innerHeight >> 2));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  resize(); addEventListener("resize", resize);
+  const STATE_COL = { dangling: [.98,.30,.42], waiting: [1.,.66,.16], zero: [.16,.85,.55] };
+  let col = [.98,.30,.42], last = 0;
+  const t0 = performance.now();
+  (function frame(now) {
+    requestAnimationFrame(frame);
+    if (document.hidden || now - last < 33) return;  // ~30fps is plenty
+    last = now;
+    const scene = document.body.dataset.scene;
+    const target = (scene === "overview" || scene === "console")
+      ? STATE_COL[document.body.dataset.state] || col
+      : window.__sceneCol || col;
+    for (let i = 0; i < 3; i++) col[i] += (target[i] - col[i]) * .05;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    gl.uniform2f(U.uRes, canvas.width, canvas.height);
+    gl.uniform1f(U.uTime, reduced ? 0 : (now - t0) / 1000);
+    gl.uniform3fv(U.uCol, col);
+    gl.uniform1f(U.uScroll, max > 0 ? scrollY / max : 0);
+    gl.uniform1f(U.uDark, document.documentElement.dataset.theme === "dark" ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  })(t0);
 })();
