@@ -7,13 +7,15 @@
 <meta name="description" content="RecordSentry finds Route 53 records pointing at deleted S3 website buckets, proves a stranger could claim the address, and quarantines it only after a person approves.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-state="dangling">
 <div class="aurora" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 <div class="grain" aria-hidden="true"></div>
 <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+<div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
+<div class="cursor-ring" id="cursorRing" aria-hidden="true"><span class="cursor-label" id="cursorLabel"></span></div>
 
 <nav class="pill-nav" aria-label="Sections">
   <a class="nav-brand" href="#overview"><span class="mark" aria-hidden="true"></span>RecordSentry</a>
@@ -27,12 +29,29 @@
 </nav>
 
 <header class="hero" id="overview">
+  <div class="hero-spotlight" aria-hidden="true"></div>
   <div class="hero-copy">
     <p class="eyebrow reveal in"><span class="live-dot"></span>Dangling DNS guard · Route 53 + S3</p>
-    <h1 class="split" id="heroTitle">A deleted bucket should not leave your address claimable.</h1>
+    <h1 class="hero-title" id="heroTitle" aria-label="A deleted bucket should never leave your address claimable.">
+      <span class="h-line"><span class="word"><span style="animation-delay:.02s">A</span></span>
+        <span class="word"><span class="serif-accent" style="animation-delay:.09s">deleted</span></span>
+        <span class="word"><span style="animation-delay:.16s">bucket</span></span>
+        <span class="h-chip chip-bucket" aria-hidden="true"><i></i>S3 website</span></span>
+      <span class="h-line"><span class="word"><span style="animation-delay:.24s">should</span></span>
+        <span class="word"><span class="never" style="animation-delay:.31s">never</span></span>
+        <span class="word"><span style="animation-delay:.38s">leave</span></span></span>
+      <span class="h-line"><span class="word"><span style="animation-delay:.46s">your</span></span>
+        <span class="word"><span class="outline-word" style="animation-delay:.53s">address</span></span>
+        <span class="h-chip chip-eye" aria-hidden="true"><i></i>anyone could claim it</span></span>
+      <span class="h-line"><span class="word word-claim"><span class="claimable" style="animation-delay:.62s">claimable<svg class="squiggle" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 C 40 3, 75 12, 110 7 S 180 3, 217 8"/></svg></span></span><span class="word"><span class="h-period" style="animation-delay:.72s">.</span></span></span>
+    </h1>
     <p class="hero-sub">RecordSentry finds records still pointing at S3 website buckets
-      that no longer exist, <strong>proves a stranger could claim the address</strong>,
-      then quarantines it — only after a person approves.</p>
+      that no longer exist, <em>proves a stranger could claim the address</em>,
+      then quarantines it — <strong>only after a person approves.</strong></p>
+    <ul class="hero-proof" aria-label="How it works, in short">
+      <li><b>2</b> confirmations</li><li><b>1</b> claim drill</li>
+      <li><b>1</b> human gate</li><li><b>0</b> dangling after</li>
+    </ul>
     <div class="hero-ctas">
       <button class="btn btn-primary btn-big magnetic" id="heroScanBtn">Run the live scan <span class="btn-arrow">→</span></button>
       <a class="btn btn-ghost btn-big magnetic" href="#proof">See how it proves it</a>
@@ -61,7 +80,7 @@
           <path class="shield-shine" d="M110 22 L182 48 V112 C182 158 152 194 110 212 C78 198 52 172 42 138 C70 160 128 162 182 120 V48 Z"/>
           <circle class="eye-ring" cx="110" cy="108" r="46"/>
           <circle class="eye-pupil" id="eyePupil" cx="110" cy="108" r="17"/>
-          <circle class="eye-glint" cx="117" cy="101" r="5"/>
+          <circle class="eye-glint" id="eyeGlint" cx="117" cy="101" r="5"/>
           <path class="brow" d="M64 52 L156 52"/>
           <path class="mouth" d="M84 178 Q110 164 136 178"/>
         </svg>
