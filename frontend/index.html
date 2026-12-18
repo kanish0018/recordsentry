@@ -7,9 +7,7 @@
 <meta name="description" content="RecordSentry finds Route 53 records pointing at deleted S3 website buckets, proves a stranger could claim the address, and quarantines it only after a person approves.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://api.fontshare.com">
-<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-state="dangling">
@@ -36,10 +34,11 @@
     <p class="eyebrow reveal in"><span class="live-dot"></span>Dangling DNS guard · Route 53 + S3</p>
     <h1 class="hero-title">A deleted bucket should never leave your address <span class="accent-word">claimable.</span></h1>
     <p class="hero-sub">RecordSentry finds DNS records pointing at S3 website buckets that no longer exist, proves a stranger could claim the address, then quarantines the record — only after a person approves.</p>
-    <ul class="hero-proof" aria-label="How it works, in short">
-      <li><b>2</b> confirmations</li><li><b>1</b> claim drill</li>
-      <li><b>1</b> human gate</li><li><b>0</b> dangling after</li>
-    </ul>
+    <div class="meta-strip" aria-label="Scope">
+      <div><span class="meta-k">Scope</span><span class="meta-v">Route 53 + S3</span></div>
+      <div><span class="meta-k">Decision</span><span class="meta-v">Human gate first</span></div>
+      <div><span class="meta-k">Outcome</span><span class="meta-v">Re-scan to 0</span></div>
+    </div>
     <div class="hero-ctas">
       <button class="btn btn-primary btn-big magnetic" id="heroScanBtn">Run the live scan <span class="btn-arrow">→</span></button>
       <a class="btn btn-ghost btn-big magnetic" href="#proof">See how it proves it</a>
@@ -114,9 +113,6 @@
         <span class="clone-tag">quarantine copy</span>
       </div>
     </div>
-    <div class="float-chip fc1" aria-hidden="true"><b>NoSuchBucket</b><span>confirmation 1</span></div>
-    <div class="float-chip fc2" aria-hidden="true"><b>HeadBucket 404</b><span>confirmation 2</span></div>
-    <div class="float-chip fc3" aria-hidden="true"><b>Human gate</b><span>approves first</span></div>
     <div class="clone-bar" id="cloneBar" hidden>
       <span id="cloneRole">Quarantine copy</span>
       <button class="btn btn-ghost btn-small magnetic" id="cloneSwapBtn">Assign next role</button>
@@ -129,12 +125,17 @@
       <button class="btn btn-dark btn-small magnetic" id="swapBtn">Swap state</button>
       <span class="drag-hint">↔ drag the sentinel</span>
     </div>
+    <div class="hero-proof-cards">
+      <article class="proof-card"><p class="label">Claim drill proof</p>
+        <p class="proof-line mono">NoSuchBucket + HeadBucket 404</p>
+        <p class="sub">Two confirmations, then a marker page served on the address itself.</p></article>
+      <article class="proof-card"><p class="label">Zero certificate</p>
+        <p class="proof-line"><span class="proof-zero">0</span> dangling after re-scan</p>
+        <p class="sub">Quarantine saves the exact original. Restore is one click.</p></article>
+    </div>
   </div>
 </header>
 
-<div class="marquee" aria-hidden="true"><div class="marquee-track" id="marqueeTrack">
-  <span>SCAN</span><i>✦</i><span>PROVE</span><i>✦</i><span>CLAIM DRILL</span><i>✦</i><span>HUMAN GATE</span><i>✦</i><span>QUARANTINE</span><i>✦</i><span>RESTORE EXACTLY</span><i>✦</i><span>RE-SCAN TO ZERO</span><i>✦</i>
-</div></div>
 
 <main>
   <section class="section" id="how">

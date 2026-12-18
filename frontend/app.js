@@ -570,7 +570,6 @@ document.querySelectorAll(".magnetic").forEach((btn) => {
 })();
 
 // Marquee: duplicate track content for a seamless loop.
-$("marqueeTrack").innerHTML += $("marqueeTrack").innerHTML;
 
 // Bento count-ups on reveal.
 const countObserver = new IntersectionObserver((entries) =>
