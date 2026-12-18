@@ -61,3 +61,8 @@ See `infra/README.md`. Everything runs on AWS Free Tier at demo scale; the
 only standing cost is the Route 53 hosted zone ($0.50/month). The console
 calls `/api/*` on its own origin; CloudFront routes it to the HTTP API, so
 nothing in the frontend changes at deploy time.
+
+## Credits
+
+Jelly sentinel interaction inspired by Jellico by Aryan Rana (7frames_aryan):
+https://github.com/7framesaryan/jellico — shader and code here are our own.

@@ -7,8 +7,10 @@
 <meta name="description" content="RecordSentry finds Route 53 records pointing at deleted S3 website buckets, proves a stranger could claim the address, and quarantines it only after a person approves.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;500;600;700;800&family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/bagel-fat-one@latest/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/figtree@latest/index.css">
 </head>
 <body data-state="dangling">
 <div class="aurora" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -57,6 +59,7 @@
     <div class="giant-word" id="giantWord" aria-hidden="true">DANGLING</div>
     <div class="sentinel-wrap" id="sentinelWrap">
       <div class="sentinel" id="sentinel" title="Drag me — pull a piece off">
+        <canvas id="jellyCanvas" aria-hidden="true"></canvas>
         <svg viewBox="0 0 320 320" role="img" aria-label="RecordSentry sentinel">
           <defs>
             <radialGradient id="jelly" cx=".34" cy=".24" r=".95">
@@ -443,6 +446,7 @@
 </footer>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

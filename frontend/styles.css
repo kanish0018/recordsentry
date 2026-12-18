@@ -568,3 +568,22 @@ body.cursor-label-on .cursor-label{opacity:1}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
 }
+
+/* Jellico-inspired jelly stage: candy state wash, chunky giant word,
+   WebGL SDF sentinel body (own shader), Figtree body type. */
+body{font-family:"Figtree",var(--sans)}
+.stage{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--j2) 34%,#fff),color-mix(in srgb,var(--j2) 12%,var(--panel2)) 58%,var(--panel2));border-radius:18px;transition:background .8s}
+html[data-theme="dark"] .stage{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--j3) 30%,#0a1c30),#0a1c30 70%)}
+.giant-word,.cta-word,.carousel-word{font-family:"Bagel Fat One",var(--display);font-weight:400;letter-spacing:.01em;
+  color:color-mix(in srgb,var(--j3) 20%,transparent);-webkit-text-stroke:0}
+.giant-word{font-size:clamp(64px,7vw,96px);top:250px}
+.sentinel{position:relative}
+#jellyCanvas{position:absolute;inset:-16% -16% -10%;width:132%;height:126%;pointer-events:none;z-index:0}
+.sentinel svg{position:relative;z-index:1}
+.sentinel.webgl-on .blob-body,.sentinel.webgl-on .blob-inner,.sentinel.webgl-on .blob-shade,
+.sentinel.webgl-on .gloss-main,.sentinel.webgl-on .gloss-dot,.sentinel.webgl-on .rim,
+.sentinel.webgl-on .droplets,.sentinel.webgl-on .ground-shadow{opacity:0}
+.swap-bar,.clone-bar{border-radius:999px}
+.swap-bar .btn,.clone-bar .btn{border-radius:999px}
+.stage-chip{border-radius:999px;background:rgba(255,255,255,.75);backdrop-filter:blur(6px)}
+html[data-theme="dark"] .stage-chip{background:rgba(10,28,48,.7)}

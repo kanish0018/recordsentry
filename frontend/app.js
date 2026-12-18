@@ -791,3 +791,124 @@ document.addEventListener("keydown", (e) => {
     el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
   }
 });
+
+/* WebGL jelly sentinel: own SDF metaball shader (smooth-min union of the
+   main blob, orbiting droplets and a pulled clone), glossy specular and
+   fresnel rim, colour lerping with the live state. Falls back to the SVG
+   body when WebGL is unavailable. Technique inspired by Jellico by
+   Aryan Rana (7frames_aryan): https://github.com/7framesaryan/jellico */
+(function jellyGL() {
+  const canvas = $("jellyCanvas"), host = $("sentinel");
+  if (!canvas || !host) return;
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: true });
+  if (!gl) return;
+  const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  const fs = `
+precision highp float;
+uniform vec2 uRes; uniform float uTime; uniform vec3 uCol; uniform vec3 uDeep;
+uniform vec2 uDrag; uniform float uClone; uniform float uSquash;
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float blob(vec2 p,vec2 c,float r){return length(p-c)-r;}
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y);
+  float t=uTime;
+  vec2 c=vec2(uDrag.x*.35,.02+sin(t*1.6)*.018+uDrag.y*.2);
+  vec2 q=uv-c;
+  q.x/=1.+uSquash; q.y/=1.-uSquash*.7;
+  float wob=sin(atan(q.y,q.x)*3.+t*2.2)*.012+sin(atan(q.y,q.x)*5.-t*3.1)*.007;
+  float d=blob(q,vec2(0.),.54+wob);
+  // orbiting droplets merge into the body like metaballs
+  for(int i=0;i<5;i++){
+    float fi=float(i);
+    float a=t*(.35+fi*.07)+fi*2.4;
+    vec2 dc=c+vec2(cos(a)*(.72+.05*sin(t+fi)),sin(a)*.58+.04*cos(t*1.3+fi));
+    d=smin(d,blob(uv,dc,.035+.015*sin(fi*3.+t*2.)),.07);
+  }
+  // pulled clone: goo strand stretches, then a second blob separates
+  if(uClone>.01){
+    vec2 cc=c+vec2(.95*uClone,-.62*uClone);
+    d=smin(d,blob(uv,cc,.34*uClone),.42);
+    d=smin(d,blob(uv,mix(c,cc,.55),.10*uClone),.30);
+  }
+  float aa=2.2/min(uRes.x,uRes.y);
+  float alpha=smoothstep(aa,-aa,d);
+  if(alpha<=0.){gl_FragColor=vec4(0.);return;}
+  // fake normal from SDF gradient for glossy shading
+  float e=.012;
+  vec2 g=vec2(blob(q,vec2(e,0.),.62)-blob(q,vec2(-e,0.),.62),
+              blob(q,vec2(0.,e),.62)-blob(q,vec2(0.,-e),.62));
+  vec3 n=normalize(vec3(-q*1.15,.85));
+  vec3 light=normalize(vec3(-.55,.75,.65));
+  float diff=max(dot(n,light),0.);
+  float spec=pow(max(dot(reflect(-light,n),vec3(0.,0.,1.)),0.),46.);
+  float fres=pow(1.-max(n.z,0.),2.4);
+  float belly=smoothstep(.55,-.45,uv.y-c.y);
+  vec3 col=mix(uDeep,uCol,.35+.55*diff);
+  col=mix(col,vec3(1.),belly*.28);
+  col+=spec*.45+fres*.30;
+  // soft ground shadow
+  float sh=smoothstep(.75,.1,length((uv-vec2(c.x,-.78))*vec2(1.,3.2)))*.20*(1.-alpha);
+  col=mix(vec3(.03,.09,.17),col,alpha);
+  gl_FragColor=vec4(col,max(alpha,sh));
+}`;
+  function sh(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+  }
+  const prog = gl.createProgram();
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  if (!v || !f) return;
+  gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p");
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = {};
+  ["uRes","uTime","uCol","uDeep","uDrag","uClone","uSquash"].forEach(
+    (n) => { U[n] = gl.getUniformLocation(prog, n); });
+  const PAL = {
+    dangling: [[.98,.30,.42],[.62,.05,.18]],
+    waiting:  [[1.,.66,.16],[.62,.32,.02]],
+    zero:     [[.16,.85,.55],[.02,.42,.30]],
+  };
+  let col = PAL.dangling[0].slice(), deep = PAL.dangling[1].slice(), cloneAmt = 0;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function resize() {
+    const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.max(2, r.width * dpr); canvas.height = Math.max(2, r.height * dpr);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  resize(); addEventListener("resize", resize);
+  host.classList.add("webgl-on");
+  const t0 = performance.now();
+  (function frame(now) {
+    const target = PAL[document.body.dataset.state] || PAL.dangling;
+    for (let i = 0; i < 3; i++) {
+      col[i] += (target[0][i] - col[i]) * .045;
+      deep[i] += (target[1][i] - deep[i]) * .045;
+    }
+    const cloneEl = $("clone");
+    cloneAmt += (((cloneEl && !cloneEl.hidden) ? 1 : 0) - cloneAmt) * .06;
+    const m = new DOMMatrixReadOnly(getComputedStyle(host).transform);
+    const w = host.offsetWidth || 330;
+    gl.uniform2f(U.uRes, canvas.width, canvas.height);
+    gl.uniform1f(U.uTime, reduced ? 0 : (now - t0) / 1000);
+    gl.uniform3fv(U.uCol, col); gl.uniform3fv(U.uDeep, deep);
+    gl.uniform2f(U.uDrag, m.e / w * .35, -m.f / w * .35);
+    gl.uniform1f(U.uClone, cloneAmt);
+    gl.uniform1f(U.uSquash, Math.max(-.18, Math.min(.3, (m.a - 1) * .8)));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    requestAnimationFrame(frame);
+  })(t0);
+  // GSAP elastic morph on swap, when the library loaded.
+  const swap = $("swapBtn");
+  if (swap && window.gsap && !reduced) {
+    swap.addEventListener("click", () => {
+      gsap.fromTo(host, { scale: .92 }, { scale: 1, duration: .9, ease: "elastic.out(1,.45)", clearProps: "scale" });
+      gsap.fromTo("#giantWord", { y: 14, opacity: .2 }, { y: 0, opacity: 1, duration: .55, ease: "power3.out", clearProps: "all" });
+    });
+  }
+})();
