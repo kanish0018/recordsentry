@@ -51,7 +51,7 @@ function renderSentinel(scan, finding, dangling) {
   } else if (dismissed) {
     mode = "waiting"; word = "WAITING";
     chip = `${dismissed.record.Name.replace(/\.$/, "")} — dismissed with reason`;
-    caption = "A person decided, with the reason on record. Reset reopens the demo.";
+    caption = "A person decided, with the reason on record. Reset starts a fresh run.";
   } else if (scan) {
     mode = "zero"; word = "ZERO";
     chip = `${scan.zone_name} — 0 dangling records`;
@@ -85,6 +85,8 @@ function evidenceRows(f) {
   if (f.drill && f.drill.proven) {
     rows.push(["fail", "Claim drill — takeover proven",
       `Bucket name re-created and marker page served in ${f.drill.seconds}s. If we can, anyone can.`]);
+  } else if (f.drill && f.drill.message) {
+    rows.push(["wait", "Claim drill — name still releasing", f.drill.message]);
   } else {
     rows.push(["wait", "Claim drill — not run yet",
       "Re-create the bucket name in our own account and serve a marker page to prove claimability."]);
@@ -135,14 +137,14 @@ function render() {
   }
 
   const steps = { scan: !!scan, prove: !!finding || dangling === 0 && !!scan,
-    drill: !!(finding && finding.drill) || state.quarantine.length > 0,
+    drill: !!(finding && finding.drill && finding.drill.proven) || state.quarantine.length > 0,
     gate: state.quarantine.length > 0, quarantine: state.quarantine.length > 0,
     rescan: !!scan && dangling === 0 && state.quarantine.length > 0 };
   document.querySelectorAll("#pipeline li").forEach((li) => {
     const done = steps[li.dataset.step];
     li.classList.toggle("done", !!done);
     li.classList.toggle("active", !done && li.dataset.step ===
-      (!scan ? "scan" : finding && !finding.drill ? "drill" : finding ? "gate" : "rescan"));
+      (!scan ? "scan" : finding && !(finding.drill && finding.drill.proven) ? "drill" : finding ? "gate" : "rescan"));
   });
 
   if (finding) {
@@ -164,7 +166,7 @@ function render() {
   } else {
     const dismissed = (state.findings || []).find((f) => f.status === "dismissed");
     $("findingBody").innerHTML = `<p class="sub">${dismissed
-      ? `Dismissed with reason: “${esc(dismissed.dismissal.reason)}” — still audit-logged. Reset demo reopens it.`
+      ? `Dismissed with reason: “${esc(dismissed.dismissal.reason)}” — still audit-logged. Reset demo starts a fresh run.`
       : "No open dangling records. The next scan is one click away, and the scheduled scan keeps watch."}</p>`;
     $("evidence").innerHTML = "";
     $("stranger").hidden = true;

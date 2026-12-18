@@ -30,8 +30,10 @@ re-scans to prove the count is zero.
   sentinel mirrors the real state (dangling → waiting at the gate → zero),
   how-it-works and proof sections, the architecture, then the working
   console — verdict number, evidence checklist, approval gate, pipeline,
-  quarantine/restore, certificate, and audit log. A demo reset returns the
-  flow to its starting state, including after a dismissal.
+  quarantine/restore, certificate, and audit log. A demo reset starts the
+  next run on a fresh demo name (`demo2`, `demo3`, ...), including after a
+  dismissal — a used bucket name is never reused, because a deleted S3
+  bucket name can take hours before it can be re-created.
 - `infra/` — the AWS template (Lambda, API Gateway, DynamoDB, S3 + CloudFront,
   EventBridge schedule, SNS alerts).
 
