@@ -61,7 +61,9 @@ class LocalZone:
 
 
 class LocalBuckets:
-    """In-memory S3 stand-in. ``www`` and ``blog`` exist; ``demo`` was deleted."""
+    """In-memory S3 stand-in. ``www`` and ``blog`` exist; the ``demo``
+    bucket name has never been created, so it dangles with no
+    deleted-name release lag (same planting rule as the AWS demo)."""
 
     def __init__(self, existing: dict[str, str] | None = None):
         self._buckets = dict(existing if existing is not None else {
@@ -177,7 +179,18 @@ class AwsBuckets:
         kwargs = {"Bucket": bucket}
         if region != "us-east-1":
             kwargs["CreateBucketConfiguration"] = {"LocationConstraint": region}
-        self.client.create_bucket(**kwargs)
+        try:
+            self.client.create_bucket(**kwargs)
+        except Exception as error:
+            # Re-running a drill on our own marker bucket: the name is
+            # already ours, so just re-serve the marker below. A name
+            # still releasing after deletion (OperationAborted /
+            # BucketAlreadyExists) propagates to the service, which
+            # retries briefly and then reports it plainly.
+            response = getattr(error, "response", None) or {}
+            code = (response.get("Error") or {}).get("Code", "")
+            if code != "BucketAlreadyOwnedByYou":
+                raise
         self.client.put_bucket_website(
             Bucket=bucket,
             WebsiteConfiguration={"IndexDocument": {"Suffix": "index.html"}},

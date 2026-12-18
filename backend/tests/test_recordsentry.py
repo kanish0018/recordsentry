@@ -98,8 +98,10 @@ class FullFlow(unittest.TestCase):
         self.assertEqual(dismissed["status"], "dismissed")
 
     def test_demo_reset_loop_twice(self):
-        # Judge 1 dismisses; judge 2 must still get the full flow, and the
-        # reset after quarantine must reopen it again for judge 3.
+        # Judge 1 drills then dismisses; judge 2 must still get the full
+        # flow, and the reset after quarantine must reopen it for judge 3.
+        # A used bucket name is never reused (deleted-name release can take
+        # hours), so each reset activates the next fresh demo name.
         service, zone, buckets = make_service()
         finding = service.scan()["findings"][0]
         self.assertTrue(service.claim_drill(finding["id"])["proven"])
@@ -110,29 +112,109 @@ class FullFlow(unittest.TestCase):
 
         reset = service.reset_demo("Security Lead (role)")
         self.assertEqual(reset["summary"]["dangling"], 1)
+        self.assertEqual(reset["retired"], ["demo.dangleguard.cc.cd."])
+        self.assertEqual(reset["reset"], ["demo2.dangleguard.cc.cd."])
         self.assertFalse(buckets.exists("demo.dangleguard.cc.cd"))
+        names = [r["Name"] for r in zone.list_records()]
+        self.assertNotIn("demo.dangleguard.cc.cd.", names)
+        self.assertIn("demo2.dangleguard.cc.cd.", names)
         reopened = reset["findings"][0]
+        self.assertEqual(reopened["record"]["Name"], "demo2.dangleguard.cc.cd.")
+        self.assertEqual(reopened["bucket"], "demo2.dangleguard.cc.cd")
         self.assertEqual(reopened["status"], "open")
         self.assertIsNone(reopened["drill"])
 
-        self.assertTrue(service.claim_drill(finding["id"])["proven"])
-        outcome = service.approve_and_quarantine(finding["id"],
+        self.assertTrue(service.claim_drill(reopened["id"])["proven"])
+        outcome = service.approve_and_quarantine(reopened["id"],
                                                  "Security Lead (role)")
         self.assertEqual(outcome["rescan"]["dangling"], 0)
-        restored = service.restore(finding["id"], "Security Lead (role)")
-        self.assertEqual(restored["original_record"], finding["record"])
+        restored = service.restore(reopened["id"], "Security Lead (role)")
+        self.assertEqual(restored["original_record"], reopened["record"])
         self.assertEqual(service.scan()["summary"]["dangling"], 1)
 
-        # Quarantine again, then reset (not restore) reopens the demo.
-        service.approve_and_quarantine(finding["id"], "Security Lead (role)")
-        self.assertNotIn("demo.dangleguard.cc.cd.",
+        # Quarantine again, then reset (not restore) rotates to demo3 and
+        # keeps the used record's quarantine/audit trail as superseded.
+        service.approve_and_quarantine(reopened["id"], "Security Lead (role)")
+        self.assertNotIn("demo2.dangleguard.cc.cd.",
                          [r["Name"] for r in zone.list_records()])
         reset = service.reset_demo("Security Lead (role)")
         self.assertEqual(reset["summary"]["dangling"], 1)
-        self.assertIn("demo.dangleguard.cc.cd.",
+        self.assertEqual(reset["reset"], ["demo3.dangleguard.cc.cd."])
+        self.assertIn("demo3.dangleguard.cc.cd.",
                       [r["Name"] for r in zone.list_records()])
+        quarantine = service.store.get_quarantine(reopened["id"])
+        self.assertEqual(quarantine["status"], "superseded")
+        self.assertEqual(quarantine["replaced_by"], "demo3.dangleguard.cc.cd.")
+        retired = [f for f in service.state()["findings"]
+                   if f["status"] == "retired"]
+        self.assertEqual(len(retired), 2)
         events = [e["event"] for e in service.state()["audit"]]
         self.assertEqual(events.count("reset"), 2)
+
+    def test_reset_after_dismissal_without_drill_keeps_name(self):
+        # The bucket was never created, so the same name is safe to reopen.
+        service, zone, _ = make_service()
+        finding = service.scan()["findings"][0]
+        service.dismiss(finding["id"], "Security Lead (role)",
+                        "Bucket is being rebuilt this week")
+        reset = service.reset_demo("Security Lead (role)")
+        self.assertEqual(reset["reset"], ["demo.dangleguard.cc.cd."])
+        self.assertEqual(reset["retired"], [])
+        self.assertEqual(reset["findings"][0]["status"], "open")
+        self.assertTrue(service.claim_drill(finding["id"])["proven"])
+
+    def test_drill_retries_releasing_name_then_proves(self):
+        zone, buckets = LocalZone(), LocalBuckets()
+        real_create = buckets.create_with_marker
+        attempts = []
+
+        def flaky_create(bucket, marker_html):
+            attempts.append(bucket)
+            if len(attempts) < 3:
+                error = Exception("conflicting conditional operation")
+                error.response = {"Error": {"Code": "OperationAborted"}}
+                raise error
+            real_create(bucket, marker_html)
+
+        buckets.create_with_marker = flaky_create
+        sleeps = []
+        service = RecordSentryService(zone, buckets, LocalProber(buckets),
+                                      LocalStore(), mode="local-demo",
+                                      sleep=sleeps.append)
+        finding = service.scan()["findings"][0]
+        drill = service.claim_drill(finding["id"])
+        self.assertTrue(drill["proven"])
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(sleeps, list(service.drill_retry_delays))
+
+    def test_drill_name_releasing_is_plain_state_not_raw_error(self):
+        zone, buckets = LocalZone(), LocalBuckets()
+
+        def releasing_create(bucket, marker_html):
+            if bucket == "demo.dangleguard.cc.cd":
+                error = Exception("raw aws detail that must not surface")
+                error.response = {"Error": {"Code": "BucketAlreadyExists"}}
+                raise error
+            LocalBuckets.create_with_marker(buckets, bucket, marker_html)
+
+        buckets.create_with_marker = releasing_create
+        service = RecordSentryService(zone, buckets, LocalProber(buckets),
+                                      LocalStore(), mode="local-demo",
+                                      sleep=lambda seconds: None)
+        finding = service.scan()["findings"][0]
+        drill = service.claim_drill(finding["id"])  # must not raise
+        self.assertFalse(drill["proven"])
+        self.assertEqual(drill["status"], "name_releasing")
+        self.assertIn("still releasing", drill["message"])
+        self.assertIn("retry in a few minutes", drill["message"])
+        self.assertNotIn("raw aws detail", drill["message"])
+        self.assertEqual(service.store.get_finding(finding["id"])["status"],
+                         "open")
+        # Reset recovers immediately onto a fresh, never-created name.
+        reset = service.reset_demo("Security Lead (role)")
+        self.assertEqual(reset["reset"], ["demo2.dangleguard.cc.cd."])
+        fresh = reset["findings"][0]
+        self.assertTrue(service.claim_drill(fresh["id"])["proven"])
 
     def test_audit_trail_covers_every_step(self):
         service, _, _ = make_service()

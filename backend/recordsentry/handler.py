@@ -7,7 +7,7 @@ Routes (all JSON):
   POST /api/findings/{id}/approve approve + quarantine (body: approver_role)
   POST /api/findings/{id}/dismiss dismiss (body: approver_role, reason)
   POST /api/quarantine/{id}/restore  restore exact original
-  POST /api/reset                 demo reset: every finding back to open
+  POST /api/reset                 demo reset: fresh demo name, full flow
   GET  /api/certificate           re-scan certificate numbers
 
 Mode is chosen by environment: ``RECORDSENTRY_MODE=aws`` uses real Route 53 /

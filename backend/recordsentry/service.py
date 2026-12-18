@@ -10,11 +10,20 @@ Safety rules enforced here, not in the UI:
   exact original record is saved *before* anything is deleted, and restore
   replays that saved copy unchanged.
 - Dismissing a finding requires a written reason and is audit-logged.
+- Bucket names are never reused by the demo. A deleted S3 bucket name can
+  take hours (AWS guidance: up to 48-72h) before it can be re-created, so
+  the demo plants a record pointing at a bucket name that has never
+  existed, and every reset after a drill/quarantine retires the used name
+  and activates the next fresh one (demo, demo2, demo3, ...). If a drill
+  still hits a releasing name, it retries briefly and then reports a plain
+  retry message instead of a raw error.
 """
 
 from __future__ import annotations
 
+import copy
 import hashlib
+import re
 import time
 from datetime import datetime, timezone
 
@@ -42,14 +51,35 @@ def _finding_id(zone_id: str, record: dict) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:12]
 
 
+# CreateBucket failures that mean "this name was deleted recently and is
+# still being released" rather than a real error in the drill.
+NAME_RELEASING_CODES = {"OperationAborted", "BucketAlreadyExists"}
+NAME_RELEASING_MESSAGE = (
+    "Bucket name still releasing — retry in a few minutes, "
+    "or reset the demo to use a fresh name."
+)
+
+
+def _error_code(error: Exception) -> str:
+    response = getattr(error, "response", None) or {}
+    code = (response.get("Error") or {}).get("Code")
+    return code or getattr(error, "code", "") or error.__class__.__name__
+
+
 class RecordSentryService:
-    def __init__(self, zone, buckets, prober, store, mode: str = "aws", notify=None):
+    # Brief backoff between drill attempts on a releasing bucket name;
+    # total wait stays well inside the API timeout.
+    drill_retry_delays = (1, 3)
+
+    def __init__(self, zone, buckets, prober, store, mode: str = "aws",
+                 notify=None, sleep=None):
         self.zone = zone
         self.buckets = buckets
         self.prober = prober
         self.store = store
         self.mode = mode
         self.notify = notify or (lambda subject, message: None)
+        self._sleep = sleep or time.sleep
         self._seq = len(store.list_audit())
 
     # -- audit -------------------------------------------------------------
@@ -122,16 +152,49 @@ class RecordSentryService:
             raise ValueError(f"finding is {finding['status']}, drill not allowed")
         started = time.monotonic()
         bucket = finding["bucket"]
-        try:
-            self.buckets.create_with_marker(bucket, MARKER_HTML, region=finding["region"])
-        except TypeError:
-            self.buckets.create_with_marker(bucket, MARKER_HTML)
+        for attempt in range(len(self.drill_retry_delays) + 1):
+            try:
+                try:
+                    self.buckets.create_with_marker(
+                        bucket, MARKER_HTML, region=finding["region"])
+                except TypeError:
+                    self.buckets.create_with_marker(bucket, MARKER_HTML)
+                break
+            except Exception as error:
+                if _error_code(error) not in NAME_RELEASING_CODES:
+                    raise
+                if attempt < len(self.drill_retry_delays):
+                    self._sleep(self.drill_retry_delays[attempt])
+                    continue
+                # Deleted-name release can take hours; never surface the
+                # raw AWS error. The finding stays open for a later retry
+                # or a demo reset onto a fresh name.
+                drill = {
+                    "at": _now(),
+                    "bucket": bucket,
+                    "proven": False,
+                    "marker_served": False,
+                    "status": "name_releasing",
+                    "message": NAME_RELEASING_MESSAGE,
+                    "seconds": round(time.monotonic() - started, 2),
+                }
+                finding["drill"] = drill
+                finding["status"] = "open"
+                self.store.put_finding(finding)
+                self._audit(
+                    "claim_drill",
+                    f"Bucket name {bucket} is still releasing after a "
+                    f"recent deletion; drill not proven yet. "
+                    f"{NAME_RELEASING_MESSAGE}",
+                )
+                return drill
         marker = self.buckets.fetch_marker(bucket)
         proven = bool(marker and "claimable" in marker)
         drill = {
             "at": _now(),
             "bucket": bucket,
             "proven": proven,
+            "status": "proven" if proven else "not_proven",
             "seconds": round(time.monotonic() - started, 2),
             "marker_served": proven,
         }
@@ -219,40 +282,101 @@ class RecordSentryService:
         return quarantine
 
     # -- demo reset ------------------------------------------------------------
-    def reset_demo(self, approver_role: str) -> dict:
-        """Return every finding to open so the next person gets the full flow.
+    def _next_demo_record(self, finding: dict) -> dict | None:
+        """Next never-used demo record (demo -> demo2 -> demo3 ...), or None
+        when the finding is not a demo record we may rotate."""
+        name = finding["record"]["Name"].rstrip(".")
+        label, _, suffix = name.partition(".")
+        match = re.fullmatch(r"demo(\d*)", label)
+        if not match or not suffix:
+            return None
+        used = {int(match.group(1) or 1)}
+        names = [r["Name"] for r in self.zone.list_records()]
+        names += [f["record"]["Name"] for f in self.store.list_findings()]
+        for other in names:
+            other_label = other.rstrip(".").partition(".")[0]
+            other_match = re.fullmatch(r"demo(\d*)", other_label)
+            if other_match:
+                used.add(int(other_match.group(1) or 1))
+        fresh_label = f"demo{max(used) + 1}"
+        record = copy.deepcopy(finding["record"])
+        record["Name"] = f"{fresh_label}.{suffix}."
+        old_bucket = finding["bucket"]
+        new_bucket = f"{fresh_label}.{suffix}"
+        for entry in record.get("ResourceRecords", []):
+            entry["Value"] = entry["Value"].replace(old_bucket, new_bucket, 1)
+        return record
 
-        Covers all three ways a run can end: quarantined (the exact original
-        record is restored), dismissed (the dismissal is cleared, the audit
-        row stays), and drill-proven (our marker bucket is deleted so the
-        name dangles again). Only a bucket this service created in a drill
-        is ever deleted here.
+    def reset_demo(self, approver_role: str) -> dict:
+        """Give the next person the full flow on a fresh bucket name.
+
+        A bucket name that a drill created and quarantine/reset deleted can
+        stay un-recreatable for hours, so a used demo name is never reused:
+        the used record is retired (its finding, quarantine entry, and audit
+        rows stay as the trail) and the next unused demo record — pointing
+        at a bucket name that has never existed — is activated instead.
+        A finding that was only dismissed (bucket never created) simply
+        reopens on the same name. Only a bucket this service created in a
+        drill is ever deleted here.
         """
-        reset_names = []
+        reset_names, retired_names = [], []
         for finding in self.store.list_findings():
+            if finding["status"] == "retired":
+                continue
             quarantine = self.store.get_quarantine(finding["id"])
-            if quarantine and quarantine["status"] == "quarantined":
-                self.zone.upsert_record(quarantine["original_record"])
-                quarantine["status"] = "restored"
-                quarantine["restored_at"] = _now()
-                quarantine["restored_by_role"] = approver_role
-                self.store.put_quarantine(quarantine)
-            if finding.get("drill") and finding["drill"].get("proven") \
-                    and self.buckets.exists(finding["bucket"]):
+            quarantined = bool(quarantine
+                               and quarantine["status"] == "quarantined")
+            drill = finding.get("drill") or {}
+            name_used = quarantined or drill.get("proven") \
+                or drill.get("status") == "name_releasing"
+            fresh_record = self._next_demo_record(finding) if name_used else None
+            if fresh_record is None:
+                # Same-name reopen: safe only because this bucket name was
+                # never created (or this is not a rotatable demo record).
+                if quarantined:
+                    self.zone.upsert_record(quarantine["original_record"])
+                    quarantine["status"] = "restored"
+                    quarantine["restored_at"] = _now()
+                    quarantine["restored_by_role"] = approver_role
+                    self.store.put_quarantine(quarantine)
+                if drill.get("proven") and self.buckets.exists(finding["bucket"]):
+                    self.buckets.delete(finding["bucket"])
+                finding["status"] = "open"
+                finding["drill"] = None
+                finding.pop("dismissal", None)
+                self.store.put_finding(finding)
+                reset_names.append(finding["record"]["Name"])
+                continue
+            # Retire the used name; activate the fresh one.
+            if drill.get("proven") and self.buckets.exists(finding["bucket"]):
                 self.buckets.delete(finding["bucket"])
-            finding["status"] = "open"
-            finding["drill"] = None
-            finding.pop("dismissal", None)
+            self.zone.delete_record(finding["record"])
+            if quarantined:
+                quarantine["status"] = "superseded"
+                quarantine["superseded_at"] = _now()
+                quarantine["superseded_by_role"] = approver_role
+                quarantine["replaced_by"] = fresh_record["Name"]
+                self.store.put_quarantine(quarantine)
+            finding["status"] = "retired"
+            finding["retired_at"] = _now()
+            finding["replaced_by"] = fresh_record["Name"]
             self.store.put_finding(finding)
-            reset_names.append(finding["record"]["Name"])
+            self.zone.upsert_record(fresh_record)
+            retired_names.append(finding["record"]["Name"])
+            reset_names.append(fresh_record["Name"])
         self._audit(
             "reset",
-            f"Demo reset by {approver_role}: {len(reset_names)} finding(s) "
-            f"returned to open ({', '.join(reset_names) or 'none'}).",
+            f"Demo reset by {approver_role}: "
+            + (f"retired used name(s) {', '.join(retired_names)} and "
+               f"activated fresh name(s) {', '.join(reset_names)}"
+               if retired_names else
+               f"{len(reset_names)} finding(s) returned to open "
+               f"({', '.join(reset_names) or 'none'})")
+            + ".",
         )
         result = self.scan()
-        return {"reset": reset_names, "summary": result["summary"],
-                "findings": result["findings"]}
+        return {"reset": reset_names, "retired": retired_names,
+                "summary": result["summary"], "findings": result["findings"]}
 
     # -- views ---------------------------------------------------------------
     def state(self) -> dict:
