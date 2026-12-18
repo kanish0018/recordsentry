@@ -663,3 +663,138 @@ main,header,footer{position:relative;z-index:1}
 @media(prefers-reduced-motion:reduce){
   #companion{transition:none}.scene-word{transform:none}
 }
+
+/* ---- Apple-level liquid glass ----
+   Translucent tint + blur/saturate so the shader background shows through,
+   1px specular top edge, inner glow, soft layered shadow, hover light
+   sweep. Blur is budgeted: strong only on nav/stage, lighter on cards,
+   lighter still on mobile; opaque fallback without backdrop-filter and
+   under prefers-reduced-transparency. */
+:root{
+  --glass:rgba(255,255,255,.52); --glass-strong:rgba(255,255,255,.68);
+  --glass-soft:rgba(255,255,255,.38);
+  --glass-edge:rgba(255,255,255,.72); --glass-edge-dim:rgba(255,255,255,.45);
+  --glass-shadow:0 18px 44px -18px rgba(7,24,43,.22),0 4px 14px -6px rgba(7,24,43,.12);
+  --glass-inset:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.28),
+    inset 1px 0 0 rgba(255,255,255,.35),inset -1px 0 0 rgba(255,255,255,.2);
+  --glass-blur:blur(16px) saturate(165%); --glass-blur-soft:blur(12px) saturate(150%);
+}
+html[data-theme="dark"]{
+  --glass:rgba(16,38,60,.48); --glass-strong:rgba(18,42,66,.62);
+  --glass-soft:rgba(16,38,60,.34);
+  --glass-edge:rgba(190,220,248,.34); --glass-edge-dim:rgba(190,220,248,.2);
+  --glass-shadow:0 18px 44px -18px rgba(0,0,0,.55),0 4px 14px -6px rgba(0,0,0,.4);
+  --glass-inset:inset 0 1px 0 rgba(220,240,255,.32),inset 0 -1px 0 rgba(220,240,255,.1),
+    inset 1px 0 0 rgba(220,240,255,.14),inset -1px 0 0 rgba(220,240,255,.08);
+}
+/* tinted section bands go translucent so the background lives behind glass */
+#proof,#console,#faq{background:color-mix(in srgb,var(--scene-soft) 42%,transparent)}
+footer{background:color-mix(in srgb,var(--scene-soft) 38%,transparent)}
+.cta{background:radial-gradient(720px 440px at 50% 0%,color-mix(in srgb,var(--green-soft) 55%,transparent),transparent 66%)}
+
+/* nav: strongest glass, specular bottom edge */
+.pill-nav{background:linear-gradient(180deg,var(--glass-strong),var(--glass));
+  -webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+  border-bottom:1px solid var(--glass-edge-dim);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 34px -18px rgba(7,24,43,.28)}
+.pill-nav a.active{background:var(--glass-strong);box-shadow:var(--glass-inset)}
+.theme-toggle{background:var(--glass);border-color:var(--glass-edge-dim);
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft);
+  box-shadow:var(--glass-inset);border-radius:999px}
+
+/* core glass surfaces */
+.card,.steps,.scenario-grid,.arch,.bento,.faq,.car-card,.half,.stranger,
+.arch-detail,.shortcuts,.tabs,.chat-bubble{
+  background:linear-gradient(135deg,var(--glass-strong),var(--glass) 46%,var(--glass-soft));
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft);
+  border:1px solid var(--glass-edge-dim);border-radius:18px;
+  box-shadow:var(--glass-inset),var(--glass-shadow)}
+.card{border-radius:20px}
+.tabs{border-radius:999px;padding:5px}
+.tab-thumb{background:var(--glass-strong);border-color:var(--glass-edge);border-radius:999px;
+  box-shadow:var(--glass-inset),0 4px 14px -6px rgba(7,24,43,.25)}
+.step:hover,.bento-cell:hover,.arch-box:hover,.arch-box.lit,.faq-item.open{
+  background:linear-gradient(135deg,var(--glass-strong),var(--glass-soft))}
+.arch-human{background:linear-gradient(135deg,color-mix(in srgb,var(--amber-soft) 72%,transparent),var(--glass-soft))}
+.arch-zero{background:linear-gradient(135deg,color-mix(in srgb,var(--green-soft) 72%,transparent),var(--glass-soft))}
+.half-live{background:linear-gradient(135deg,color-mix(in srgb,var(--green-soft) 75%,transparent),var(--glass-soft))!important}
+.pull-stage.split .half-live{background:linear-gradient(135deg,color-mix(in srgb,var(--green-soft) 80%,transparent),var(--glass-soft))}
+.browser-bar{background:var(--glass-soft);border-bottom-color:var(--glass-edge-dim)}
+.browser-bar .url{background:var(--glass-strong);border-color:var(--glass-edge-dim);border-radius:999px}
+.field select,.field textarea{background:var(--glass-strong);border-color:var(--glass-edge-dim);border-radius:12px;
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft)}
+.shortcuts kbd{background:var(--glass-strong);border-color:var(--glass-edge-dim);border-radius:7px;box-shadow:var(--glass-inset)}
+
+/* stage: candy wash becomes tinted glass over the shader */
+.stage{border-radius:26px;border:1px solid var(--glass-edge);
+  background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--j2) 30%,transparent),color-mix(in srgb,var(--j2) 12%,transparent) 58%,var(--glass-soft));
+  -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+  box-shadow:var(--glass-inset),0 30px 60px -24px color-mix(in srgb,var(--state) 38%,transparent),var(--glass-shadow)}
+html[data-theme="dark"] .stage{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--j3) 26%,transparent),var(--glass-soft) 70%)}
+.hero-proof-cards{background:linear-gradient(180deg,var(--glass-strong),var(--glass));
+  border-top:1px solid var(--glass-edge-dim)}
+.proof-card+.proof-card{border-left-color:var(--glass-edge-dim)}
+.swap-bar,.clone-bar,.cta-pill{background:linear-gradient(135deg,var(--glass-strong),var(--glass));
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-edge);box-shadow:var(--glass-inset),var(--glass-shadow)}
+.cta-pill{border-radius:999px}
+.stage-chip{background:var(--glass-strong);border-color:var(--glass-edge);
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft);
+  box-shadow:var(--glass-inset)}
+.clone-tag{background:var(--glass-strong);border-color:var(--glass-edge-dim);border-radius:999px}
+.orb-badge{background:var(--glass-strong);border-color:var(--glass-edge);
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft);box-shadow:var(--glass-inset)}
+.badge circle:first-child{fill:rgba(255,255,255,.82)}
+
+/* pills + buttons: capsule glass */
+.pill{background:var(--glass);border-color:var(--glass-edge-dim);border-radius:999px;
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft);box-shadow:var(--glass-inset)}
+.pill-red{background:color-mix(in srgb,var(--red-soft) 78%,transparent)}
+.pill-amber{background:color-mix(in srgb,var(--amber-soft) 78%,transparent)}
+.pill-green{background:color-mix(in srgb,var(--green-soft) 78%,transparent)}
+.btn{border-radius:999px}
+.btn-primary{background:linear-gradient(180deg,color-mix(in srgb,var(--ink2) 88%,#fff),var(--ink));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 26px -12px rgba(7,24,43,.5)}
+.btn-ghost{background:linear-gradient(135deg,var(--glass-strong),var(--glass));
+  border-color:var(--glass-edge);color:var(--ink);
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft);
+  box-shadow:var(--glass-inset),0 8px 22px -12px rgba(7,24,43,.25)}
+.btn-ghost:hover{border-color:var(--glass-edge);background:linear-gradient(135deg,rgba(255,255,255,.85),var(--glass-strong))}
+html[data-theme="dark"] .btn-ghost:hover{background:linear-gradient(135deg,rgba(40,72,104,.7),var(--glass-strong))}
+.btn-danger{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 12px 26px -12px color-mix(in srgb,var(--red) 60%,transparent)}
+.car-btn{background:var(--glass-strong);border-color:var(--glass-edge);border-radius:999px;
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft);box-shadow:var(--glass-inset),var(--glass-shadow)}
+.footer-state{border-radius:999px;background:color-mix(in srgb,var(--state-soft) 75%,transparent);
+  border:1px solid var(--glass-edge-dim)}
+.comp-word{background:var(--glass-strong);border:1px solid var(--glass-edge-dim);border-radius:999px;
+  padding:2px 10px;text-shadow:none;
+  -webkit-backdrop-filter:var(--glass-blur-soft);backdrop-filter:var(--glass-blur-soft);box-shadow:var(--glass-inset)}
+.toast{background:linear-gradient(135deg,rgba(16,38,60,.78),rgba(7,24,43,.72));color:#eef6fd;
+  border:1px solid rgba(190,220,248,.3);border-radius:16px;
+  -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 18px 40px -16px rgba(7,24,43,.5)}
+
+/* hover light sweep across glass */
+.card,.car-card{position:relative;overflow:hidden}
+.card::after,.car-card::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.34) 48%,transparent 62%);
+  transform:translateX(-120%);transition:transform .9s var(--ease)}
+.card:hover::after,.car-card:hover::after{transform:translateX(120%)}
+html[data-theme="dark"] .card::after,html[data-theme="dark"] .car-card::after{
+  background:linear-gradient(115deg,transparent 32%,rgba(190,220,248,.16) 48%,transparent 62%)}
+
+/* perf + accessibility fallbacks */
+@media(max-width:760px){
+  :root{--glass-blur:blur(11px) saturate(150%);--glass-blur-soft:blur(9px) saturate(140%)}
+  .pill-nav{-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+  .stage{-webkit-backdrop-filter:blur(12px) saturate(155%);backdrop-filter:blur(12px) saturate(155%)}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .card,.steps,.scenario-grid,.arch,.bento,.faq,.car-card,.half,.stranger,.tabs,.pill-nav,.stage{background:var(--panel)}
+}
+@media(prefers-reduced-transparency:reduce){
+  .card,.steps,.scenario-grid,.arch,.bento,.faq,.car-card,.half,.stranger,.tabs,.pill-nav,.stage,
+  .swap-bar,.clone-bar,.cta-pill,.btn-ghost,.pill{background:var(--panel);
+    -webkit-backdrop-filter:none;backdrop-filter:none}
+  #proof,#console,#faq,footer{background:var(--pale)}
+}
