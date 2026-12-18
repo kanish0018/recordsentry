@@ -663,3 +663,67 @@ main,header,footer{position:relative;z-index:1}
 @media(prefers-reduced-motion:reduce){
   #companion{transition:none}.scene-word{transform:none}
 }
+
+/* ---- Day 3d: researched type + palette system ----
+   Bricolage Grotesque display / Instrument Sans body / IBM Plex Mono data;
+   Bagel Fat One reserved for giant jelly words. Warm porcelain ground,
+   deep pine ink, coral-amber-emerald states, iris/teal scene accents. */
+:root{
+  --bg:#f4efe6; --pale:#ece5d8; --panel:#fffdf8; --panel2:#f8f2e7;
+  --ink:#0e2422; --ink2:#173a35; --muted:#4d6059; --faint:#74837b;
+  --line:#ddd3c0; --line2:#c3cabd;
+  --red:#c93342; --red-soft:#fbe7e1; --amber:#a95f06; --amber-soft:#fbeed2;
+  --green:#087f5b; --green-soft:#dff3e6;
+  --j1:#fff3ec; --j2:#f6a08f; --j3:#d63a4a; --j4:#8c1d2f;
+  --display:"Bricolage Grotesque","Instrument Sans",-apple-system,sans-serif;
+  --sans:"Instrument Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --scene:#d63a4a; --scene-soft:#fbe7e1;
+}
+body[data-state="waiting"]{--j1:#fff8e6;--j2:#f4c46a;--j3:#e88f1f;--j4:#9a5a08}
+body[data-state="zero"]{--j1:#eafff2;--j2:#7fd8ae;--j3:#0b9b6c;--j4:#06684a}
+body[data-scene="how"]{--scene:#4757c7;--scene-soft:#e6e8fb}
+body[data-scene="proof"]{--scene:#c77414;--scene-soft:#fbeed2}
+body[data-scene="architecture"]{--scene:#0e7a6f;--scene-soft:#ddf0eb}
+body[data-scene="faq"]{--scene:#7a4db3;--scene-soft:#efe6fa}
+body[data-scene="cta"]{--scene:#087f5b;--scene-soft:#dff3e6}
+html[data-theme="dark"]{
+  --bg:#0b1715; --pale:#10211e; --panel:#122722; --panel2:#17312b;
+  --ink:#f2efe4; --ink2:#d8e4d8; --muted:#b3c2b6; --faint:#82958a;
+  --line:#29443d; --line2:#3a5a50;
+  --red:#ff7d8a; --red-soft:#33161c; --amber:#f2b04e; --amber-soft:#33230d;
+  --green:#3fd69a; --green-soft:#0d2d21;
+}
+body{font-family:var(--sans);font-size:16.5px;line-height:1.58;letter-spacing:-.004em;
+  background:
+    radial-gradient(900px 560px at 88% -6%,color-mix(in srgb,var(--scene) 17%,transparent),transparent 64%),
+    radial-gradient(760px 520px at -8% 34%,color-mix(in srgb,#4757c7 12%,transparent),transparent 62%),
+    linear-gradient(180deg,#f7f2e8,#f1eadc 52%,#f5f0e5)}
+html[data-theme="dark"] body{background:
+    radial-gradient(900px 560px at 88% -6%,color-mix(in srgb,var(--scene) 20%,transparent),transparent 64%),
+    linear-gradient(180deg,#0d1d1a,#0a1513 55%,#0c1a17)}
+h1,h2,h3{font-weight:700;letter-spacing:-.028em;line-height:1.03}
+.hero-title{font-size:clamp(54px,5.6vw,80px);font-weight:800;letter-spacing:-.038em;line-height:.98}
+.section-title{font-size:clamp(36px,4.4vw,54px);font-weight:750;letter-spacing:-.034em;line-height:1.02}
+.card-title{font-size:26px;font-weight:700}
+.hero-sub{font-size:19px;line-height:1.58}
+.sub{font-size:16px}
+.label,.eyebrow,.meta-k,.scenario-tag,.half-tag{letter-spacing:.12em}
+.btn{font-weight:650;border-radius:9px;min-height:48px}
+.btn-primary{background:linear-gradient(180deg,#1b443d,var(--ink));box-shadow:0 12px 24px -14px rgba(14,36,34,.55)}
+html[data-theme="dark"] .btn-primary{background:#f2efe4;color:#0e2422}
+.btn-ghost{background:color-mix(in srgb,var(--panel) 88%,transparent)}
+.card,.steps,.scenario-grid,.arch,.bento,.faq,.tabs-panel{border-radius:14px}
+.pill-nav{background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom-color:color-mix(in srgb,var(--line) 78%,transparent)}
+.pill-nav a.active{background:color-mix(in srgb,var(--scene) 12%,var(--panel));color:var(--ink)}
+#proof,#console,#faq{background:color-mix(in srgb,var(--pale) 66%,transparent)}
+footer{background:color-mix(in srgb,var(--pale) 72%,transparent)}
+.stage{border-radius:24px;background:radial-gradient(120% 92% at 50% 0%,color-mix(in srgb,var(--j2) 38%,#fff8ee),color-mix(in srgb,var(--j2) 14%,var(--panel2)) 58%,var(--panel2));
+  box-shadow:0 34px 70px -42px color-mix(in srgb,var(--state) 58%,transparent)}
+html[data-theme="dark"] .stage{background:radial-gradient(120% 92% at 50% 0%,color-mix(in srgb,var(--j3) 30%,#10211e),#10211e 72%)}
+.bg-grid{background:
+  linear-gradient(color-mix(in srgb,var(--scene) 10%,transparent) 1px,transparent 1px),
+  linear-gradient(90deg,color-mix(in srgb,var(--scene) 10%,transparent) 1px,transparent 1px);
+  background-size:52px 52px}
+::selection{background:var(--scene);color:#fff}
+@media(max-width:520px){.hero-title{font-size:50px}.section-title{font-size:36px}}

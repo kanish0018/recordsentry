@@ -731,7 +731,7 @@ function confetti() {
   confettiRunning = true;
   const cv = $("confetti"), ctx = cv.getContext("2d");
   cv.width = innerWidth; cv.height = innerHeight;
-  const colors = ["#10b981", "#6ee7b7", "#f59e0b", "#f43f5e", "#16130f"];
+  const colors = ["#0b9b6c", "#7fd8ae", "#e88f1f", "#d63a4a", "#0e2422"];
   const parts = Array.from({ length: 130 }, () => ({
     x: innerWidth / 2 + (Math.random() - 0.5) * innerWidth * 0.5,
     y: innerHeight * 0.32, vx: (Math.random() - 0.5) * 11,
@@ -882,9 +882,9 @@ void main(){
   ["uRes","uTime","uCol","uDeep","uDrag","uClone","uSquash"].forEach(
     (n) => { U[n] = gl.getUniformLocation(prog, n); });
   const PAL = {
-    dangling: [[.98,.30,.42],[.62,.05,.18]],
-    waiting:  [[1.,.66,.16],[.62,.32,.02]],
-    zero:     [[.16,.85,.55],[.02,.42,.30]],
+    dangling: [[.84,.23,.29],[.55,.08,.16]],
+    waiting:  [[.93,.55,.12],[.60,.34,.03]],
+    zero:     [[.10,.72,.48],[.02,.40,.29]],
   };
   let col = PAL.dangling[0].slice(), deep = PAL.dangling[1].slice(), cloneAmt = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -941,9 +941,9 @@ void main(){
 (() => {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const SCENES = {
-    overview: ["DANGLING", [.98,.30,.42]], how: ["SCAN", [.15,.39,.92]],
-    proof: ["PROVE", [.85,.47,.02]], architecture: ["BUILD", [.05,.46,.43]],
-    console: ["RUN", null], faq: ["ASK", [.58,.20,.92]], cta: ["ZERO", [.02,.62,.41]],
+    overview: ["DANGLING", [.84,.23,.29]], how: ["SCAN", [.28,.36,.78]],
+    proof: ["PROVE", [.78,.45,.08]], architecture: ["BUILD", [.05,.48,.44]],
+    console: ["RUN", null], faq: ["ASK", [.48,.30,.72]], cta: ["ZERO", [.03,.55,.38]],
   };
   const comp = $("companion"), compWord = $("compWord");
   window.__sceneCol = SCENES.overview[1];
@@ -1075,18 +1075,18 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
   vec2 uv=gl_FragCoord.xy/uRes;
   float t=uTime*.05;
-  vec3 base=mix(vec3(.985,.99,1.),vec3(.02,.07,.13),uDark);
+  vec3 base=mix(vec3(.957,.937,.902),vec3(.043,.090,.082),uDark);
   float m=0.;
   m+=.55*exp(-3.2*length(uv-vec2(.82+ .08*sin(t),.92-uScroll*.15)));
   m+=.40*exp(-3.8*length(uv-vec2(.08,.18+.06*cos(t*1.3)+uScroll*.10)));
   m+=.30*exp(-4.5*length(uv-vec2(.55+.10*sin(t*.7+2.),.45)));
-  vec3 col=mix(base,mix(uCol,vec3(1.),.72),clamp(m,0.,1.)*.38*(1.-uDark*.55));
+  vec3 col=mix(base,mix(uCol,vec3(.99,.96,.90),.58),clamp(m,0.,1.)*.52*(1.-uDark*.45));
   // droplet field: soft dots drifting up with scroll
   vec2 g=uv*vec2(26.,16.)+vec2(0.,uScroll*2.2+t*1.4);
   vec2 id=floor(g), f=fract(g)-.5;
   float h=hash(id);
   float dot1=smoothstep(.10,.02,length(f-vec2(h-.5,fract(h*7.)-.5)*.5))*step(.72,h);
-  col=mix(col,uCol,dot1*.09);
+  col=mix(col,uCol,dot1*.15);
   // gentle vignette
   col*=1.-.10*length(uv-.5);
   gl_FragColor=vec4(col,1.);
@@ -1116,8 +1116,8 @@ void main(){
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
   resize(); addEventListener("resize", resize);
-  const STATE_COL = { dangling: [.98,.30,.42], waiting: [1.,.66,.16], zero: [.16,.85,.55] };
-  let col = [.98,.30,.42], last = 0;
+  const STATE_COL = { dangling: [.84,.23,.29], waiting: [.93,.55,.12], zero: [.10,.72,.48] };
+  let col = [.84,.23,.29], last = 0;
   const t0 = performance.now();
   (function frame(now) {
     requestAnimationFrame(frame);
