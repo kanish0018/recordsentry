@@ -409,44 +409,76 @@ $("swapBtn").addEventListener("click", () => {
   }, 4000);
 });
 
-// Drag/pull the sentinel: spring physics (mass/tension/friction model),
-// squash-and-stretch while pulling; a hard pull tears off the quarantine
-// clone, clicking the sentinel merges it back.
-window.__pose = { x: 0, y: 0, sx: 1, visible: true };
+// Drag/pull the sentinel: anchored jelly physics. The body stays near
+// home and stretches ALONG the drag axis (volume-preserving squash
+// across it), the shader grows a goo bulge toward the pointer, and on
+// release an underdamped spring snaps it back with elastic overshoot
+// and a decaying wobble. A hard pull past the threshold tears off the
+// quarantine clone; clicking merges it back with a spring.
+window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true };
 (() => {
   const el = $("sentinel"), clone = $("clone");
-  let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, dragging = false, raf = null, torn = false;
-  const spring = () => {
-    const k = dragging ? 0.32 : 0.055, damp = dragging ? 0.72 : 0.86;
-    vx = (vx + (tx - x) * k) * damp; vy = (vy + (ty - y) * k) * damp;
-    x += vx; y += vy;
-    const stretch = Math.min(0.34, Math.hypot(x, y) / 520);
-    const ang = Math.atan2(y, x);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // spring state: centre offset (x,y), velocity, wobble oscillator
+  let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0;
+  let dragging = false, raf = null, torn = false, lastT = 0;
+  let wob = 0, wobV = 0;              // squash wobble after release
+  let dragDist = 0, dragAng = 0;      // pointer pull, for stretch axis
+  const TEAR = 165;                   // px pull that tears the clone off
+  const render = () => {
+    // stretch: soft-capped so it never looks distorted, axis-aligned
+    const pull = dragging ? dragDist : Math.hypot(x, y) * 1.9;
+    const s = 0.21 * Math.tanh(pull / 210) + wob;
+    const ang = dragging ? dragAng : Math.atan2(y, x);
+    const deg = ang * 180 / Math.PI;
     el.style.transform =
-      `translate(${x}px,${y}px) rotate(${x * 0.045}deg) ` +
-      `scale(${1 + stretch * Math.abs(Math.cos(ang))},${1 + stretch * Math.abs(Math.sin(ang))})`;
+      `translate(${x}px,${y}px) rotate(${deg}deg) ` +
+      `scale(${1 + s},${1 - s * 0.52}) rotate(${-deg}deg)`;
     window.__pose.x = x; window.__pose.y = y;
-    window.__pose.sx = 1 + stretch * Math.abs(Math.cos(ang));
-    if (!dragging && Math.hypot(x, y) > 118 && !torn) {
-      torn = true; clone.hidden = false; clone.classList.remove("leaving");
-      $("stageCaption").textContent =
-        "Pulled apart — that piece is the quarantine copy. Click the sentinel to merge it back.";
-    }
-    if (dragging || Math.hypot(vx, vy) > 0.08 || Math.hypot(x - tx, y - ty) > 0.4) {
-      raf = requestAnimationFrame(spring);
-    } else { raf = null; }
+    window.__pose.stretch = s; window.__pose.angle = ang;
+    window.__pose.sx = 1 + s;
   };
-  const kick = () => { if (!raf) raf = requestAnimationFrame(spring); };
+  const step = (now) => {
+    const dt = Math.min(0.032, Math.max(0.001, (now - lastT) / 1000 || 0.016));
+    lastT = now;
+    // underdamped spring: stiff snap-back, visible overshoot, settles ~1s
+    const k = dragging ? 260 : 150, c = dragging ? 26 : 10.5;
+    vx += ((tx - x) * k - vx * c) * dt;
+    vy += ((ty - y) * k - vy * c) * dt;
+    x += vx * dt; y += vy * dt;
+    // wobble oscillator kicked on release, decays like jelly
+    wobV += (-wob * 320 - wobV * 7.5) * dt;
+    wob += wobV * dt;
+    render();
+    const busy = dragging || Math.hypot(vx, vy) > 3 ||
+      Math.hypot(x - tx, y - ty) > 0.35 || Math.abs(wob) > 0.002;
+    raf = busy ? requestAnimationFrame(step) : null;
+    if (!raf) { x = tx; y = ty; wob = 0; render(); }
+  };
+  const kick = () => { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(step); } };
   let startX = 0, startY = 0, moved = 0;
   el.addEventListener("pointerdown", (e) => {
-    dragging = true; moved = 0; startX = e.clientX - tx; startY = e.clientY - ty;
+    dragging = true; moved = 0; dragDist = 0;
+    startX = e.clientX; startY = e.clientY;
     try { el.setPointerCapture(e.pointerId); } catch (_) {} kick();
   });
   el.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    tx = Math.max(-190, Math.min(190, e.clientX - startX));
-    ty = Math.max(-130, Math.min(130, e.clientY - startY));
-    moved = Math.max(moved, Math.hypot(tx, ty)); kick();
+    let dx = e.clientX - startX, dy = e.clientY - startY;
+    const d = Math.hypot(dx, dy), cap = 240;
+    if (d > cap) { dx *= cap / d; dy *= cap / d; }
+    dragDist = Math.min(d, cap);
+    dragAng = Math.atan2(dy, dx);
+    moved = Math.max(moved, dragDist);
+    // anchored: centre follows only part of the pull, body stretches rest
+    tx = dx * 0.30; ty = dy * 0.30;
+    if (dragDist > TEAR && !torn) {
+      torn = true; clone.hidden = false; clone.classList.remove("leaving");
+      $("stageCaption").textContent =
+        "Pulled apart \u2014 that piece is the quarantine copy. Click the sentinel to merge it back.";
+      wobV += 2.6;  // recoil snap when the piece tears off
+    }
+    kick();
   });
   const release = () => {
     if (!dragging) return;
@@ -454,21 +486,25 @@ window.__pose = { x: 0, y: 0, sx: 1, visible: true };
     if (moved < 6 && torn) {           // click = merge back
       torn = false; clone.classList.add("leaving");
       setTimeout(() => { clone.hidden = true; }, 540);
+      wobV -= 2.2;
       if (state) render();
+    } else if (!reduced) {
+      // elastic snap-back: wobble amplitude from how far it was stretched
+      wobV -= Math.min(5.2, dragDist / 34);
     }
-    tx = 0; ty = 0; kick();
+    tx = 0; ty = 0; dragDist = 0; kick();
   };
   el.addEventListener("pointerup", release);
   el.addEventListener("pointercancel", release);
-  // Idle float via the same spring when untouched.
+  // Idle float when untouched and settled.
   let t0 = performance.now();
   const idle = (now) => {
-    if (window.__pose.visible && !document.hidden &&
-        !dragging && Math.hypot(x, y) < 2) {
+    if (window.__pose.visible && !document.hidden && !dragging && !raf) {
       const t = (now - t0) / 1000;
-      const fy = Math.sin(t * 1.25) * 11 + (window.__sag || 0);
-      el.style.transform = `translateY(${fy}px) rotate(${Math.sin(t * 0.9) * 1.4}deg) scale(${1 + Math.abs(window.__sag || 0) * 0.0016},${1 - Math.abs(window.__sag || 0) * 0.0022})`;
-      window.__pose.y = fy; window.__pose.x = 0; window.__pose.sx = 1;
+      const fy = Math.sin(t * 1.25) * 10 + (window.__sag || 0);
+      el.style.transform = `translateY(${fy}px) rotate(${Math.sin(t * 0.9) * 1.3}deg) scale(${1 + Math.abs(window.__sag || 0) * 0.0016},${1 - Math.abs(window.__sag || 0) * 0.0022})`;
+      window.__pose.y = fy; window.__pose.x = 0;
+      window.__pose.stretch = 0; window.__pose.sx = 1;
     }
     requestAnimationFrame(idle);
   };
@@ -824,11 +860,22 @@ float blob(vec2 p,vec2 c,float r){return length(p-c)-r;}
 void main(){
   vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y);
   float t=uTime;
-  vec2 c=vec2(uDrag.x*.35,.02+sin(t*1.6)*.018+uDrag.y*.2);
+  // uDrag = stretch vector (direction * amount): body stays anchored,
+  // elongates along the pull axis, goo bulge reaches toward pointer
+  float pull=length(uDrag);
+  vec2 dir=pull>.001?uDrag/pull:vec2(1.,0.);
+  vec2 c=vec2(uDrag.x*.16,.02+sin(t*1.6)*.018+uDrag.y*.16);
   vec2 q=uv-c;
-  q.x/=1.+uSquash; q.y/=1.-uSquash*.7;
+  float along=dot(q,dir), across=dot(q,vec2(-dir.y,dir.x));
+  along/=1.+uSquash; across/=1.-uSquash*.52;
+  q=dir*along+vec2(-dir.y,dir.x)*across;
   float wob=sin(atan(q.y,q.x)*3.+t*2.2)*.012+sin(atan(q.y,q.x)*5.-t*3.1)*.007;
   float d=blob(q,vec2(0.),.54+wob);
+  if(pull>.02){
+    vec2 tip=c+dir*(.40+pull*.55);
+    d=smin(d,blob(uv,tip,.20+pull*.10),.34);
+    d=smin(d,blob(uv,mix(c,tip,.55),.13+pull*.05),.30);
+  }
   // orbiting droplets merge into the body like metaballs
   for(int i=0;i<3;i++){
     float fi=float(i);
@@ -918,9 +965,11 @@ void main(){
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform1f(U.uTime, reduced ? 0 : (now - t0) / 1000);
     gl.uniform3fv(U.uCol, col); gl.uniform3fv(U.uDeep, deep);
-    gl.uniform2f(U.uDrag, pose.x / w * .35, -pose.y / w * .35);
+    const st = Math.max(-.3, Math.min(.42, pose.stretch || 0));
+    gl.uniform2f(U.uDrag, Math.cos(pose.angle || 0) * st,
+                 -Math.sin(pose.angle || 0) * st);
     gl.uniform1f(U.uClone, cloneAmt);
-    gl.uniform1f(U.uSquash, Math.max(-.18, Math.min(.3, (pose.sx - 1) * .8)));
+    gl.uniform1f(U.uSquash, st * .85);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   })(t0);
   // GSAP elastic morph on swap, when the library loaded.
