@@ -273,13 +273,8 @@ $("certBtn").addEventListener("click", () => act(async () => {
 }));
 
 /* ---- site interactions (own implementations of the chosen effects) ---- */
-// Split-text hero headline, staggered word rise.
-(() => {
-  const title = $("heroTitle");
-  title.innerHTML = title.textContent.trim().split(/\s+/)
-    .map((word, i) => `<span class="word"><span style="animation-delay:${i * 0.055}s">${esc(word)}</span></span>`)
-    .join(" ");
-})();
+// Hero headline is authored markup (mixed serif/outline/gradient words with
+// staggered rise delays in the HTML) — nothing to split at runtime.
 
 // Interactive tabs: the visual morphs per tab.
 const TABS = {
@@ -472,14 +467,70 @@ $("swapBtn").addEventListener("click", () => {
   requestAnimationFrame(idle);
 })();
 
-// Pupil follows the pointer.
+// Pupil + glint follow the pointer; the eye leans toward it.
 document.addEventListener("pointermove", (e) => {
   const pupil = $("eyePupil"); if (!pupil) return;
   const r = $("sentinel").getBoundingClientRect();
   const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
   const dy = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
-  pupil.style.transform = `translate(${Math.max(-11,Math.min(11,dx*26))}px,${Math.max(-9,Math.min(9,dy*22))}px)`;
+  const px = Math.max(-12, Math.min(12, dx * 30));
+  const py = Math.max(-10, Math.min(10, dy * 26));
+  pupil.style.transform = `translate(${px}px,${py}px)`;
+  const glint = $("eyeGlint");
+  if (glint) glint.style.transform = `translate(${px * 0.85}px,${py * 0.85}px)`;
 });
+
+// Custom cursor (dot + spring-trailing ring, grows on hoverables, "drag"
+// label on the sentinel), subtle trail particles, hero spotlight glow.
+// Fine pointers only; fully off for touch and reduced-motion.
+(() => {
+  const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  if (!fine || reduced) return;
+  const dot = $("cursorDot"), ring = $("cursorRing"), label = $("cursorLabel");
+  const hero = $("overview");
+  let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my, raf = null;
+  let lastTrail = 0;
+  const loop = () => {
+    rx += (mx - rx) * 0.16; ry += (my - ry) * 0.16;
+    ring.style.transform = `translate(${rx}px,${ry}px)`;
+    if (Math.hypot(mx - rx, my - ry) > 0.4) raf = requestAnimationFrame(loop);
+    else raf = null;
+  };
+  document.addEventListener("pointermove", (e) => {
+    mx = e.clientX; my = e.clientY;
+    document.body.classList.add("cursor-on");
+    dot.style.transform = `translate(${mx}px,${my}px)`;
+    if (!raf) raf = requestAnimationFrame(loop);
+    const hr = hero.getBoundingClientRect();
+    const inHero = my >= hr.top && my <= hr.bottom;
+    hero.classList.toggle("pointer-in", inHero);
+    if (inHero) {
+      hero.style.setProperty("--hx", `${((mx - hr.left) / hr.width) * 100}%`);
+      hero.style.setProperty("--hy", `${((my - hr.top) / hr.height) * 100}%`);
+    }
+    if (e.timeStamp - lastTrail > 90) {
+      lastTrail = e.timeStamp;
+      const p = document.createElement("span");
+      p.className = "cursor-trail";
+      const size = 4 + Math.random() * 5;
+      p.style.cssText = `left:${mx}px;top:${my}px;width:${size}px;height:${size}px`;
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 780);
+    }
+  }, { passive: true });
+  document.addEventListener("pointerdown", () => document.body.classList.add("cursor-down"));
+  document.addEventListener("pointerup", () => document.body.classList.remove("cursor-down"));
+  document.documentElement.addEventListener("pointerleave", () =>
+    document.body.classList.remove("cursor-on"));
+  const hoverables = "a, button, [role='tab'], .car-card, .scenario, .step, .stat-card";
+  document.addEventListener("pointerover", (e) => {
+    document.body.classList.toggle("cursor-hover", !!e.target.closest(hoverables));
+    const onSentinel = !!e.target.closest("#sentinel");
+    document.body.classList.toggle("cursor-label-on", onSentinel);
+    if (onSentinel) label.textContent = "drag";
+  }, { passive: true });
+})();
 
 // Magnetic buttons.
 document.querySelectorAll(".magnetic").forEach((btn) => {
