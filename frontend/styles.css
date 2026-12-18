@@ -798,3 +798,25 @@ html[data-theme="dark"] .card::after,html[data-theme="dark"] .car-card::after{
     -webkit-backdrop-filter:none;backdrop-filter:none}
   #proof,#console,#faq,footer{background:var(--pale)}
 }
+
+/* glass perf pass: blur only on major surfaces, small elements translucent only */
+.pill,.chat-bubble,.stage-chip,.orb-badge,.theme-toggle,.car-btn,.comp-word,.field select,.field textarea{
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+:root{--glass-blur-soft:blur(10px) saturate(150%)}
+
+/* audit pass: weak-element fixes */
+.chat-bubble{border-radius:16px;box-shadow:var(--glass-inset)}
+.car-card{opacity:.58}
+.car-card.active{opacity:1}
+.faq-q span{border-radius:999px;background:color-mix(in srgb,var(--state-soft) 80%,transparent);
+  border:1px solid var(--glass-edge-dim);box-shadow:var(--glass-inset)}
+.pill-nav a{border-radius:999px}
+.step+.step,.scenario+.scenario,.bento-cell+.bento-cell,.faq-item+.faq-item{border-color:var(--glass-edge-dim)}
+.card:hover,.car-card.active:hover{box-shadow:var(--glass-inset),0 26px 54px -22px rgba(7,24,43,.3),0 6px 18px -8px rgba(7,24,43,.14)}
+a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--scene);outline-offset:3px;border-radius:8px}
+.error:not(:empty){display:inline-block;padding:9px 14px;border-radius:12px;
+  background:color-mix(in srgb,var(--red-soft) 82%,transparent);border:1px solid color-mix(in srgb,var(--red) 30%,transparent)}
+.meta-strip,.hero-stats{border-color:var(--glass-edge-dim)}
+.meta-strip>div+div,.stat-card+.stat-card,.stats>div+div{border-left-color:var(--glass-edge-dim)}
+::selection{background:color-mix(in srgb,var(--scene) 78%,#fff);color:#fff}
