@@ -1119,7 +1119,7 @@ void main(){
   const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const fs = `
 precision mediump float;
-uniform vec2 uRes; uniform float uTime; uniform vec3 uCol; uniform float uScroll; uniform float uDark;
+uniform vec2 uRes; uniform float uTime; uniform vec3 uCol; uniform float uScroll; uniform float uDark; uniform vec2 uPtr;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
   vec2 uv=gl_FragCoord.xy/uRes;
@@ -1129,13 +1129,21 @@ void main(){
   m+=.55*exp(-3.2*length(uv-vec2(.82+ .08*sin(t),.92-uScroll*.15)));
   m+=.40*exp(-3.8*length(uv-vec2(.08,.18+.06*cos(t*1.3)+uScroll*.10)));
   m+=.30*exp(-4.5*length(uv-vec2(.55+.10*sin(t*.7+2.),.45)));
-  vec3 col=mix(base,mix(uCol,vec3(.99,.96,.90),.58),clamp(m,0.,1.)*.52*(1.-uDark*.45));
+  vec3 col=mix(base,mix(uCol,vec3(.99,.96,.90),.42),clamp(m,0.,1.)*.88*(1.-uDark*.35));
+  // flowing aurora ribbons, pointer pulls the light
+  float rib=sin((uv.x*2.6+uv.y*3.4)+t*2.2+sin(uv.x*5.-t)*.7);
+  float band=smoothstep(.55,.98,rib)*smoothstep(1.05,.25,uv.y);
+  col=mix(col,mix(uCol,vec3(1.,.97,.92),.35),band*.30*(1.-uDark*.3));
+  float rib2=sin((uv.x*-2.1+uv.y*4.2)-t*1.7+2.4);
+  col=mix(col,mix(uCol,vec3(.98,.94,.88),.55),smoothstep(.62,.99,rib2)*.13);
+  float glow=exp(-4.2*length(uv-uPtr));
+  col=mix(col,mix(uCol,vec3(1.,.98,.94),.45),glow*.20);
   // droplet field: soft dots drifting up with scroll
   vec2 g=uv*vec2(26.,16.)+vec2(0.,uScroll*2.2+t*1.4);
   vec2 id=floor(g), f=fract(g)-.5;
   float h=hash(id);
-  float dot1=smoothstep(.10,.02,length(f-vec2(h-.5,fract(h*7.)-.5)*.5))*step(.72,h);
-  col=mix(col,uCol,dot1*.15);
+  float dot1=smoothstep(.14,.03,length(f-vec2(h-.5,fract(h*7.)-.5)*.5))*step(.66,h);
+  col=mix(col,uCol,dot1*.24);
   // gentle vignette
   col*=1.-.10*length(uv-.5);
   gl_FragColor=vec4(col,1.);
@@ -1156,7 +1164,7 @@ void main(){
   const loc = gl.getAttribLocation(prog, "p");
   gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  ["uRes","uTime","uCol","uScroll","uDark"].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+  ["uRes","uTime","uCol","uScroll","uDark","uPtr"].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function resize() {
     // tiny render target, CSS stretches it — soft mesh needs no pixels
@@ -1167,6 +1175,8 @@ void main(){
   resize(); addEventListener("resize", resize);
   const STATE_COL = { dangling: [.84,.23,.29], waiting: [.93,.55,.12], zero: [.10,.72,.48] };
   let col = [.84,.23,.29], last = 0;
+  let ptr=[.78,.82], ptrT=[.78,.82];
+  addEventListener("pointermove",(e)=>{ptrT=[e.clientX/innerWidth,1-e.clientY/innerHeight];},{passive:true});
   const t0 = performance.now();
   (function frame(now) {
     requestAnimationFrame(frame);
@@ -1183,6 +1193,8 @@ void main(){
     gl.uniform3fv(U.uCol, col);
     gl.uniform1f(U.uScroll, max > 0 ? scrollY / max : 0);
     gl.uniform1f(U.uDark, document.documentElement.dataset.theme === "dark" ? 1 : 0);
+    ptr[0]+=(ptrT[0]-ptr[0])*.06; ptr[1]+=(ptrT[1]-ptr[1])*.06;
+    gl.uniform2f(U.uPtr, ptr[0], ptr[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   })(t0);
 })();
