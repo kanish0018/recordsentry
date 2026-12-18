@@ -64,5 +64,5 @@ nothing in the frontend changes at deploy time.
 
 ## Credits
 
-Jelly sentinel interaction inspired by Jellico by Aryan Rana (7frames_aryan):
+Jelly sentinel and scroll-scene interaction inspired by Jellico by Aryan Rana (7frames_aryan):
 https://github.com/7framesaryan/jellico — shader and code here are our own.
