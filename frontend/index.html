@@ -70,27 +70,183 @@
     <div class="giant-word" id="giantWord" aria-hidden="true">DANGLING</div>
     <div class="sentinel-wrap" id="sentinelWrap">
       <div class="sentinel" id="sentinel" title="Drag me — pull a piece off">
-        <svg viewBox="0 0 220 240" role="img" aria-label="RecordSentry sentinel">
+        <svg viewBox="0 0 280 300" role="img" aria-label="RecordSentry sentinel">
           <defs>
-            <linearGradient id="shieldGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" class="grad-a"/><stop offset="1" class="grad-b"/>
+            <linearGradient id="shieldGrad" x1="0" y1="0" x2=".85" y2="1">
+              <stop offset="0" class="grad-1"/><stop offset=".34" class="grad-2"/>
+              <stop offset=".68" class="grad-3"/><stop offset="1" class="grad-4"/>
             </linearGradient>
+            <linearGradient id="edgeGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" class="edge-1"/><stop offset=".5" class="edge-2"/>
+              <stop offset="1" class="edge-3"/>
+            </linearGradient>
+            <radialGradient id="faceGrad" cx=".38" cy=".3" r=".85">
+              <stop offset="0" class="face-1"/><stop offset=".55" class="face-2"/>
+              <stop offset="1" class="face-3"/>
+            </radialGradient>
+            <radialGradient id="scleraGrad" cx=".36" cy=".3" r=".9">
+              <stop offset="0" stop-color="#ffffff"/><stop offset=".62" stop-color="#fdf6ec"/>
+              <stop offset="1" stop-color="#e8d9c8"/>
+            </radialGradient>
+            <radialGradient id="irisGrad" cx=".38" cy=".34" r=".82">
+              <stop offset="0" class="iris-1"/><stop offset=".48" class="iris-2"/>
+              <stop offset=".82" class="iris-3"/><stop offset="1" class="iris-4"/>
+            </radialGradient>
+            <radialGradient id="cheekGrad" cx=".5" cy=".5" r=".5">
+              <stop offset="0" class="cheek-1"/><stop offset="1" class="cheek-2"/>
+            </radialGradient>
+            <radialGradient id="orbGrad" cx=".34" cy=".28" r=".9">
+              <stop offset="0" stop-color="#ffffff"/><stop offset=".38" class="orb-2"/>
+              <stop offset="1" class="orb-3"/>
+            </radialGradient>
+            <linearGradient id="glossGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
+              <stop offset=".55" stop-color="#fff" stop-opacity=".28"/>
+              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="shadeGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#000" stop-opacity="0"/>
+              <stop offset="1" class="shade-1"/>
+            </linearGradient>
+            <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="7"/></filter>
+            <filter id="tinyBlur" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="2.2"/></filter>
+            <clipPath id="shieldClip">
+              <path d="M140 18 L232 52 V140 C232 208 194 252 140 274 C86 252 48 208 48 140 V52 Z"/>
+            </clipPath>
+            <pattern id="dotTexture" width="15" height="15" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1.35" fill="#fff"/>
+            </pattern>
           </defs>
-          <path class="shield" d="M110 8 L196 40 V118 C196 176 158 214 110 232 C62 214 24 176 24 118 V40 Z"/>
-          <path class="shield-shine" d="M110 22 L182 48 V112 C182 158 152 194 110 212 C78 198 52 172 42 138 C70 160 128 162 182 120 V48 Z"/>
-          <circle class="eye-ring" cx="110" cy="108" r="46"/>
-          <circle class="eye-pupil" id="eyePupil" cx="110" cy="108" r="17"/>
-          <circle class="eye-glint" id="eyeGlint" cx="117" cy="101" r="5"/>
-          <path class="brow" d="M64 52 L156 52"/>
-          <path class="mouth" d="M84 178 Q110 164 136 178"/>
+
+          <ellipse class="ground-shadow" cx="140" cy="284" rx="82" ry="13"/>
+
+          <!-- companion orbs -->
+          <g class="orb orb-a"><circle cx="34" cy="86" r="13" fill="url(#orbGrad)"/>
+            <circle cx="29" cy="80" r="4" fill="#fff" opacity=".95"/></g>
+          <g class="orb orb-b"><circle cx="248" cy="118" r="10" fill="url(#orbGrad)"/>
+            <circle cx="244" cy="113" r="3" fill="#fff" opacity=".95"/></g>
+          <g class="orb orb-c"><circle cx="238" cy="226" r="7" fill="url(#orbGrad)"/>
+            <circle cx="235" cy="222" r="2.2" fill="#fff" opacity=".95"/></g>
+
+          <!-- little arms / side fins, behind the body -->
+          <g class="arm arm-l">
+            <path d="M58 150 C26 158 14 188 26 214 C34 230 56 228 64 210 C70 196 66 168 58 150 Z"/>
+            <path class="arm-shine" d="M50 162 C34 172 28 190 34 206"/>
+          </g>
+          <g class="arm arm-r">
+            <path d="M222 150 C254 158 266 188 254 214 C246 230 224 228 216 210 C210 196 214 168 222 150 Z"/>
+            <path class="arm-shine" d="M230 162 C246 172 252 190 246 206"/>
+          </g>
+
+          <!-- layered shield body -->
+          <path class="shield-edge" d="M140 10 L240 47 V142 C240 216 198 262 140 286 C82 262 40 216 40 142 V47 Z"/>
+          <path class="shield" d="M140 18 L232 52 V140 C232 208 194 252 140 274 C86 252 48 208 48 140 V52 Z"/>
+          <g clip-path="url(#shieldClip)">
+            <path class="face-plate" d="M140 34 L216 62 V138 C216 196 184 234 140 254 C96 234 64 196 64 138 V62 Z"/>
+            <rect class="texture" x="40" y="10" width="200" height="270" fill="url(#dotTexture)"/>
+            <g class="circuit" aria-hidden="true">
+              <path d="M66 214 H104 V238 H128"/><path d="M214 214 H178 V236 H156"/>
+              <path d="M74 92 V126 H58"/><path d="M206 92 V126 H222"/>
+              <circle cx="66" cy="214" r="3.4"/><circle cx="214" cy="214" r="3.4"/>
+              <circle cx="128" cy="238" r="3.4"/><circle cx="156" cy="236" r="3.4"/>
+            </g>
+            <ellipse class="belly-glow" cx="140" cy="238" rx="76" ry="46"/>
+            <rect class="bottom-shade" x="40" y="168" width="200" height="112" fill="url(#shadeGrad)"/>
+            <path class="gloss gloss-main" d="M76 40 C58 84 58 150 78 206 C58 150 66 74 104 34 C92 34 84 36 76 40 Z" fill="url(#glossGrad)"/>
+            <ellipse class="gloss gloss-spot" cx="96" cy="58" rx="34" ry="15" fill="url(#glossGrad)" transform="rotate(-24 96 58)"/>
+            <path class="spec-sweep" d="M-40 300 L150 -30 L196 -30 L6 300 Z" fill="url(#glossGrad)"/>
+          </g>
+          <path class="bevel" d="M140 27 L223 58 V139 C223 202 188 244 140 265 C92 244 57 202 57 139 V58 Z"/>
+          <path class="rim-light" d="M58 62 L140 30 L222 62"/>
+          <path class="rim-dark" d="M62 196 C82 238 108 258 140 268 C172 258 198 238 218 196"/>
+
+          <!-- cheeks -->
+          <ellipse class="cheek cheek-l" cx="84" cy="178" rx="21" ry="13" fill="url(#cheekGrad)"/>
+          <ellipse class="cheek cheek-r" cx="196" cy="178" rx="21" ry="13" fill="url(#cheekGrad)"/>
+
+          <!-- brow ridge -->
+          <g class="brow-wrap">
+            <path class="brow-shadow" d="M84 78 Q140 60 196 78"/>
+            <path class="brow" d="M84 74 Q140 56 196 74"/>
+            <path class="brow-shine" d="M94 69 Q140 54 186 69"/>
+          </g>
+
+          <!-- detailed eye -->
+          <g class="eye-group">
+            <ellipse class="eye-socket" cx="140" cy="130" rx="57" ry="55"/>
+            <circle class="eye-ring" cx="140" cy="126" r="50"/>
+            <g class="iris-move" id="eyePupil">
+              <circle class="iris" cx="140" cy="126" r="29" fill="url(#irisGrad)"/>
+              <circle class="iris-ring r1" cx="140" cy="126" r="24"/>
+              <circle class="iris-ring r2" cx="140" cy="126" r="18.5"/>
+              <g class="iris-spokes">
+                <path d="M140 100 V112 M162 108 L154 117 M166 132 H154 M158 150 L150 141 M140 152 V140 M122 150 L130 141 M114 132 H126 M118 108 L126 117"/>
+              </g>
+              <circle class="pupil" cx="140" cy="126" r="13.5"/>
+              <circle class="pupil-core" cx="140" cy="126" r="8"/>
+            </g>
+            <circle class="eye-glint" id="eyeGlint" cx="151" cy="113" r="6.5"/>
+            <circle class="eye-glint2" cx="128" cy="140" r="3"/>
+            <path class="lid lid-top" d="M90 126 A50 50 0 0 1 190 126 L190 104 A50 50 0 0 0 90 104 Z"/>
+            <path class="lid-line" d="M92 118 Q140 82 188 118"/>
+            <g class="lashes">
+              <path d="M98 96 L88 84"/><path d="M118 84 L112 70"/>
+              <path d="M162 84 L168 70"/><path d="M182 96 L192 84"/>
+            </g>
+          </g>
+
+          <!-- mouths, one per state -->
+          <g class="mouths">
+            <path class="mouth mouth-worried" d="M114 206 Q127 196 140 205 Q153 214 166 204"/>
+            <g class="mouth mouth-waiting">
+              <ellipse cx="140" cy="204" rx="10" ry="12"/>
+              <ellipse class="mouth-inner" cx="140" cy="208" rx="6" ry="6"/>
+            </g>
+            <g class="mouth mouth-happy">
+              <path class="mouth-open" d="M108 196 Q140 232 172 196 Q140 210 108 196 Z"/>
+              <path class="tongue" d="M124 214 Q140 226 156 214 Q140 220 124 214 Z"/>
+              <path class="mouth-line" d="M108 196 Q140 232 172 196"/>
+            </g>
+          </g>
+
+          <!-- state accessories -->
+          <g class="badge badge-alert">
+            <circle cx="226" cy="52" r="21"/><circle class="badge-shine" cx="218" cy="43" r="6"/>
+            <path d="M226 40 V56"/><circle class="badge-dot" cx="226" cy="63" r="3"/>
+          </g>
+          <g class="badge badge-clock">
+            <circle cx="226" cy="52" r="21"/><circle class="badge-face" cx="226" cy="52" r="15"/>
+            <path d="M226 52 V42 M226 52 L234 57"/><circle class="badge-dot" cx="226" cy="52" r="2.6"/>
+          </g>
+          <g class="badge badge-check">
+            <circle cx="226" cy="52" r="21"/><circle class="badge-shine" cx="218" cy="43" r="6"/>
+            <path d="M215 52 L223 60 L238 43"/>
+          </g>
+          <path class="sweat" d="M52 92 C42 108 40 118 48 124 C56 130 64 122 60 110 C57 101 52 92 52 92 Z"/>
+          <g class="sparkles">
+            <path d="M46 62 l3.5 9 9 3.5 -9 3.5 -3.5 9 -3.5 -9 -9 -3.5 9 -3.5 Z"/>
+            <path d="M242 168 l2.6 6.8 6.8 2.6 -6.8 2.6 -2.6 6.8 -2.6 -6.8 -6.8 -2.6 6.8 -2.6 Z"/>
+          </g>
         </svg>
         <span class="particle p1"></span><span class="particle p2"></span>
         <span class="particle p3"></span><span class="particle p4"></span>
         <span class="particle p5"></span><span class="particle p6"></span>
       </div>
       <div class="clone" id="clone" hidden aria-hidden="true">
-        <svg viewBox="0 0 220 240"><path class="shield clone-shield" d="M110 8 L196 40 V118 C196 176 158 214 110 232 C62 214 24 176 24 118 V40 Z"/>
-        <circle class="eye-ring" cx="110" cy="108" r="40"/><circle class="eye-pupil" cx="110" cy="108" r="14"/></svg>
+        <svg viewBox="0 0 280 300">
+          <ellipse class="ground-shadow" cx="140" cy="284" rx="74" ry="11"/>
+          <path class="shield-edge clone-edge" d="M140 10 L240 47 V142 C240 216 198 262 140 286 C82 262 40 216 40 142 V47 Z"/>
+          <path class="shield clone-shield" d="M140 18 L232 52 V140 C232 208 194 252 140 274 C86 252 48 208 48 140 V52 Z"/>
+          <path class="face-plate clone-face" d="M140 34 L216 62 V138 C216 196 184 234 140 254 C96 234 64 196 64 138 V62 Z"/>
+          <ellipse class="gloss gloss-spot" cx="96" cy="58" rx="34" ry="15" fill="url(#glossGrad)" transform="rotate(-24 96 58)"/>
+          <circle class="eye-ring clone-eye" cx="140" cy="126" r="44"/>
+          <circle class="iris clone-iris" cx="140" cy="126" r="24"/>
+          <circle class="pupil" cx="140" cy="126" r="11"/>
+          <circle class="eye-glint" cx="149" cy="114" r="5"/>
+          <path class="mouth-line clone-mouth" d="M116 202 Q140 190 164 202"/>
+        </svg>
         <span class="clone-tag">quarantine copy</span>
       </div>
     </div>
