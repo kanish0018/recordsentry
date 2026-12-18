@@ -377,7 +377,14 @@ const navObserver = new IntersectionObserver((entries) =>
 // Theme toggle (light primary, per product direction).
 $("themeToggle").addEventListener("click", () => {
   const root = document.documentElement;
-  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  const flip = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; };
+  // Fade and sweep: a dark gradient crosses while the theme flips midway.
+  const sweep = $("themeSweep");
+  if (!sweep || matchMedia("(prefers-reduced-motion:reduce)").matches) { flip(); return; }
+  sweep.classList.remove("on"); void sweep.offsetWidth;
+  sweep.classList.add("on");
+  setTimeout(flip, 240);
+  setTimeout(() => sweep.classList.remove("on"), 640);
 });
 
 // CTA scan mirrors hero scan.
@@ -791,3 +798,105 @@ document.addEventListener("keydown", (e) => {
     el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
   }
 });
+
+/* ---- page-transition choreographies (own implementations) ----
+   Logo cover intro, colour-stack/clip wipe on section navigation,
+   diagonal clip + blur titles, bending staggered entrances, console
+   panels choreographed on state change. All under ~700ms, reduced-
+   motion safe, and never blocking the console flow. */
+(() => {
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+  // Diagonal clip + blur titles; stagger reveal pieces per section.
+  document.querySelectorAll(".section-title").forEach((t) => t.classList.add("choreo-title"));
+  // Observe the parent section: a fully clipped title never intersects.
+  const titleObserver = new IntersectionObserver((entries) =>
+    entries.forEach((e) => {
+      if (e.isIntersecting)
+        e.target.querySelectorAll(".choreo-title").forEach((t) => t.classList.add("in"));
+    }), { rootMargin: "0px 0px -18% 0px" });
+  document.querySelectorAll("section").forEach((s) => titleObserver.observe(s));
+  document.querySelectorAll("section, .hero, footer").forEach((sec) => {
+    sec.querySelectorAll(".reveal").forEach((el, i) =>
+      el.style.setProperty("--d", `${Math.min(i, 7) * 0.07}s`));
+  });
+
+  // Logo cover intro: logo/blob animate, cover clip-rises to reveal the
+  // hero bending in. Click, tap or any key skips it.
+  const cover = $("logoCover");
+  const finishIntro = () => {
+    if (!cover || cover.dataset.done) return;
+    cover.dataset.done = "1";
+    cover.classList.add("leaving");
+    document.body.classList.remove("cover-lock");
+    document.body.classList.add("hero-in");
+    setTimeout(() => cover.remove(), 700);
+  };
+  if (!cover || reduced) {
+    if (cover) cover.remove();
+    document.body.classList.add("hero-in");
+  } else {
+    document.body.classList.add("cover-lock");
+    const introTimer = setTimeout(finishIntro, 1150);
+    const skip = () => { clearTimeout(introTimer); finishIntro(); };
+    cover.addEventListener("click", skip);
+    cover.addEventListener("keydown", skip);
+    document.addEventListener("keydown", function onKey() {
+      document.removeEventListener("keydown", onKey); skip();
+    });
+  }
+
+  // Section navigation: colour stack sweeps up (state colour, navy, pale),
+  // the page jumps under cover, then the stack clips away while the new
+  // section's title un-blurs diagonally and its cards bend in staggered.
+  const wipe = $("pageWipe"), wipeLabel = $("wipeLabel");
+  let wiping = false;
+  const LABELS = { overview: "Overview", how: "How it works", proof: "Proof",
+    architecture: "Architecture", console: "Live console", faq: "Questions" };
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const id = link.getAttribute("href").slice(1);
+      const target = $(id);
+      if (!target || reduced || wiping) return;   // native smooth scroll
+      const rect = target.getBoundingClientRect();
+      if (rect.top > -80 && rect.top < innerHeight * 0.5) return; // already there
+      event.preventDefault();
+      wiping = true;
+      wipeLabel.textContent = LABELS[id] || id;
+      wipe.classList.remove("out"); wipe.classList.add("on");
+      requestAnimationFrame(() => requestAnimationFrame(() => wipe.classList.add("in")));
+      setTimeout(() => {
+        target.scrollIntoView({ behavior: "instant", block: "start" });
+        history.replaceState(null, "", `#${id}`);
+        target.classList.add("section-enter");
+        target.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
+        if (id === "overview") {
+          document.body.classList.remove("hero-in"); void document.body.offsetWidth;
+          document.body.classList.add("hero-in");
+        }
+        wipe.classList.remove("in"); wipe.classList.add("out");
+        setTimeout(() => {
+          wipe.classList.remove("on", "out");
+          target.classList.remove("section-enter");
+          wiping = false;
+        }, 560);
+      }, 470);
+    });
+  });
+
+  // Console choreography: on every live state change (scan, drill, gate,
+  // zero) the panels bend in one after another.
+  if (!reduced) {
+    const panels = ["verdictCard", "findingCard", "gateCard", "quarantineCard", "certCard"]
+      .map((id) => $(id)).filter(Boolean);
+    let first = true;
+    new MutationObserver(() => {
+      if (first) { first = false; return; }
+      panels.forEach((panel, i) => {
+        panel.classList.remove("choreo-pop"); void panel.offsetWidth;
+        panel.style.animationDelay = `${i * 0.07}s`;
+        panel.classList.add("choreo-pop");
+      });
+    }).observe(document.body, { attributes: true, attributeFilter: ["data-state"] });
+  }
+})();
