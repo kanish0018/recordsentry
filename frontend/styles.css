@@ -23,8 +23,11 @@ html[data-theme="dark"]{
   --shadow-sm:0 4px 14px rgba(0,0,0,.35); --shadow-md:0 14px 34px rgba(0,0,0,.45);
   --shadow-lg:0 30px 60px rgba(0,0,0,.55);
 }
-body[data-state="waiting"]{--state:var(--amber);--state-soft:var(--amber-soft)}
-body[data-state="zero"]{--state:var(--green);--state-soft:var(--green-soft)}
+body{--state-deep:#8f1220;--state-mid:#e83a4a;--state-light:#ff8a94;--state-pale:#ffe3e6}
+body[data-state="waiting"]{--state:var(--amber);--state-soft:var(--amber-soft);
+  --state-deep:#8a4b00;--state-mid:#f59e0b;--state-light:#ffd166;--state-pale:#fff1d6}
+body[data-state="zero"]{--state:var(--green);--state-soft:var(--green-soft);
+  --state-deep:#046c4e;--state-mid:#10b981;--state-light:#5eead4;--state-pale:#d9f8ec}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);
@@ -239,34 +242,141 @@ h3{font-size:17px;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
 .giant-word.pop{animation:word-pop .85s var(--goo) both}
 @keyframes word-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.72);letter-spacing:.16em}
   60%{opacity:.65}100%{opacity:.5;transform:translate(-50%,-50%) scale(1);letter-spacing:-.01em}}
+/* Sentinel character: layered glass-metal shield, dimensional eye,
+   per-state expression + accessory. Own SVG/CSS. */
 .sentinel-wrap{position:relative;display:grid;justify-items:center}
-.sentinel{position:relative;width:min(310px,64vw);cursor:grab;touch-action:none;
+.sentinel{position:relative;width:min(340px,70vw);cursor:grab;touch-action:none;
   user-select:none;-webkit-user-select:none;will-change:transform}
 .sentinel:active{cursor:grabbing}
 .sentinel svg{width:100%;height:auto;display:block;overflow:visible;
-  filter:drop-shadow(0 30px 40px rgba(20,22,28,.20))
-         drop-shadow(0 0 46px color-mix(in srgb,var(--state) 34%,transparent))}
-.grad-a{stop-color:color-mix(in srgb,var(--state) 26%,var(--panel))}
-.grad-b{stop-color:color-mix(in srgb,var(--state) 8%,var(--panel))}
-.shield{fill:url(#shieldGrad);stroke:var(--state);stroke-width:3.5;stroke-linejoin:round;
+  transform-origin:50% 88%;animation:breathe 3.6s ease-in-out infinite;
+  filter:drop-shadow(0 34px 42px rgba(20,22,28,.24))
+         drop-shadow(0 0 52px color-mix(in srgb,var(--state) 38%,transparent))}
+.grad-1{stop-color:color-mix(in srgb,var(--state-light) 72%,#fff)}
+.grad-2{stop-color:var(--state-light)}
+.grad-3{stop-color:var(--state-mid)}
+.grad-4{stop-color:var(--state-deep)}
+.edge-1{stop-color:color-mix(in srgb,var(--state-light) 55%,#fff)}
+.edge-2{stop-color:var(--state-deep)}
+.edge-3{stop-color:color-mix(in srgb,var(--state-deep) 72%,#000)}
+.face-1{stop-color:color-mix(in srgb,var(--state-pale) 55%,#fff)}
+.face-2{stop-color:color-mix(in srgb,var(--state-pale) 78%,#fff)}
+.face-3{stop-color:color-mix(in srgb,var(--state-light) 58%,var(--state-pale))}
+.iris-1{stop-color:color-mix(in srgb,var(--state-light) 65%,#fff)}
+.iris-2{stop-color:var(--state-mid)}
+.iris-3{stop-color:var(--state-deep)}
+.iris-4{stop-color:color-mix(in srgb,var(--state-deep) 68%,#000)}
+.cheek-1{stop-color:color-mix(in srgb,var(--state-mid) 58%,#ffb3ab);stop-opacity:.85}
+.cheek-2{stop-color:var(--state-mid);stop-opacity:0}
+.orb-2{stop-color:var(--state-light)} .orb-3{stop-color:var(--state-deep)}
+.shade-1{stop-color:var(--state-deep);stop-opacity:.34}
+.grad-1,.grad-2,.grad-3,.grad-4,.edge-1,.edge-2,.edge-3,.face-1,.face-2,.face-3,
+.iris-1,.iris-2,.iris-3,.iris-4,.cheek-1,.cheek-2,.orb-2,.orb-3,.shade-1{
+  transition:stop-color .8s var(--ease)}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.016,1.028)}}
+.ground-shadow{fill:rgba(20,22,28,.30);filter:url(#softBlur);
+  transform-origin:140px 284px;animation:shadow-breathe 3.6s ease-in-out infinite}
+@keyframes shadow-breathe{0%,100%{transform:scaleX(1);opacity:.85}50%{transform:scaleX(.86);opacity:.6}}
+.orb{filter:drop-shadow(0 10px 14px rgba(20,22,28,.22))}
+.orb-a{animation:orb-float 4.6s ease-in-out infinite}
+.orb-b{animation:orb-float 5.4s ease-in-out -1.6s infinite}
+.orb-c{animation:orb-float 4s ease-in-out -2.4s infinite}
+@keyframes orb-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-13px)}}
+.arm path:first-child{fill:url(#shieldGrad);stroke:var(--state-deep);stroke-width:3;
+  stroke-linejoin:round;transition:fill .8s var(--ease),stroke .8s var(--ease)}
+.arm-shine{fill:none;stroke:rgba(255,255,255,.75);stroke-width:5;stroke-linecap:round}
+.arm-l{transform-origin:62px 168px;animation:arm-wave-l 3.8s ease-in-out infinite}
+.arm-r{transform-origin:218px 168px;animation:arm-wave-r 3.8s ease-in-out infinite}
+@keyframes arm-wave-l{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg)}}
+@keyframes arm-wave-r{0%,100%{transform:rotate(0)}50%{transform:rotate(7deg)}}
+body[data-state="zero"] .arm-l{animation-duration:1.7s}
+body[data-state="zero"] .arm-r{animation-duration:1.7s}
+.shield-edge{fill:url(#edgeGrad);stroke:color-mix(in srgb,var(--state-deep) 78%,#000);
+  stroke-width:2.5;stroke-linejoin:round;transition:stroke .8s var(--ease)}
+.shield{fill:url(#shieldGrad);stroke:color-mix(in srgb,var(--state-deep) 55%,transparent);
+  stroke-width:1.6;stroke-linejoin:round;transition:stroke .8s var(--ease)}
+.face-plate{fill:url(#faceGrad);opacity:.96}
+.texture{opacity:.16;pointer-events:none}
+.circuit path{fill:none;stroke:var(--state-deep);stroke-width:2.4;opacity:.20;stroke-linejoin:round}
+.circuit circle{fill:var(--state-deep);opacity:.28}
+.belly-glow{fill:color-mix(in srgb,var(--state-light) 55%,#fff);opacity:.5;filter:url(#softBlur)}
+.gloss{pointer-events:none}
+.gloss-main{opacity:.5}.gloss-spot{opacity:.85}
+html[data-theme="dark"] .gloss-main{opacity:.34}
+.spec-sweep{opacity:.20;animation:spec-sweep 5.5s var(--ease) infinite}
+@keyframes spec-sweep{0%,58%{transform:translateX(-190px)}88%,100%{transform:translateX(250px)}}
+.bevel{fill:none;stroke:rgba(255,255,255,.72);stroke-width:2.2;stroke-linejoin:round;pointer-events:none}
+.rim-light{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;opacity:.9;
+  filter:url(#tinyBlur);pointer-events:none}
+.rim-dark{fill:none;stroke:var(--state-deep);stroke-width:6;stroke-linecap:round;opacity:.4;
+  filter:url(#tinyBlur);pointer-events:none;transition:stroke .8s var(--ease)}
+.cheek{filter:url(#tinyBlur);opacity:.55;transition:opacity .7s var(--ease)}
+body[data-state="zero"] .cheek{opacity:.95}
+body[data-state="waiting"] .cheek{opacity:.7}
+.brow-wrap{transition:transform .7s var(--goo);transform-origin:140px 70px}
+body[data-state="dangling"] .brow-wrap{transform:rotate(-6deg) translateY(3px)}
+body[data-state="waiting"] .brow-wrap{transform:rotate(2deg) translateY(-2px)}
+body[data-state="zero"] .brow-wrap{transform:translateY(-8px) scaleX(.86)}
+.brow-shadow{fill:none;stroke:var(--state-deep);stroke-width:13;stroke-linecap:round;opacity:.32;
+  transform:translateY(4px);filter:url(#tinyBlur)}
+.brow{fill:none;stroke:var(--state-deep);stroke-width:11;stroke-linecap:round;
   transition:stroke .8s var(--ease)}
-.shield-shine{fill:rgba(255,255,255,.34);pointer-events:none}
-html[data-theme="dark"] .shield-shine{fill:rgba(255,255,255,.07)}
-.eye-ring{fill:var(--panel);stroke:var(--state);stroke-width:5.5;transition:stroke .8s var(--ease);
-  transform-origin:110px 108px;animation:blink 4.8s infinite}
-@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
-.eye-pupil{fill:var(--state);transition:fill .8s var(--ease),transform .18s var(--ease)}
-.eye-glint{fill:#fff;opacity:.9}
-.brow{stroke:var(--state);stroke-width:8;stroke-linecap:round;fill:none;
-  transition:stroke .8s var(--ease),transform .7s var(--goo);transform-origin:110px 52px}
-body[data-state="dangling"] .brow{transform:rotate(-7deg)}
-body[data-state="waiting"] .brow{transform:rotate(0deg) translateY(-3px)}
-body[data-state="zero"] .brow{transform:rotate(0deg) translateY(-7px) scaleX(.82)}
-.mouth{stroke:var(--state);stroke-width:6;stroke-linecap:round;fill:none;
-  transition:stroke .8s var(--ease),transform .7s var(--goo);transform-origin:110px 172px}
-body[data-state="zero"] .mouth{transform:rotate(180deg) translateY(-6px)}
-body[data-state="waiting"] .mouth{transform:scaleX(.55)}
-.particle{position:absolute;border-radius:50%;background:var(--state);
+.brow-shine{fill:none;stroke:rgba(255,255,255,.8);stroke-width:3.4;stroke-linecap:round}
+.eye-group{transform-origin:140px 126px;animation:blink 4.8s infinite}
+@keyframes blink{0%,91%,100%{transform:scaleY(1)}94.5%{transform:scaleY(.07)}97%{transform:scaleY(1)}}
+.eye-socket{fill:var(--state-deep);opacity:.30;filter:url(#softBlur)}
+.eye-ring{fill:url(#scleraGrad);stroke:var(--state-deep);stroke-width:4.5;
+  transition:stroke .8s var(--ease)}
+.iris-move{transition:transform .18s var(--ease)}
+.iris{stroke:var(--state-deep);stroke-width:2.6;transition:stroke .8s var(--ease)}
+.iris-ring{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.6}
+.iris-ring.r2{stroke:rgba(0,0,0,.22)}
+.iris-spokes path{stroke:rgba(255,255,255,.5);stroke-width:2.2;stroke-linecap:round}
+.pupil{fill:#17110f}.pupil-core{fill:#000}
+.eye-glint{fill:#fff;opacity:.96;transition:transform .18s var(--ease)}
+.eye-glint2{fill:#fff;opacity:.75}
+.lid{fill:var(--state-light);opacity:0;transition:opacity .6s var(--ease),fill .8s var(--ease)}
+body[data-state="dangling"] .lid{opacity:.34}
+body[data-state="waiting"] .lid{opacity:.16}
+.lid-line{fill:none;stroke:var(--state-deep);stroke-width:4;stroke-linecap:round;opacity:.75;
+  transition:stroke .8s var(--ease)}
+.lashes path{stroke:var(--state-deep);stroke-width:4.4;stroke-linecap:round;transition:stroke .8s var(--ease)}
+.mouth{opacity:0;transform:scale(.72);transform-origin:140px 204px;
+  transition:opacity .45s var(--ease),transform .65s var(--goo)}
+body[data-state="dangling"] .mouth-worried,
+body[data-state="waiting"] .mouth-waiting,
+body[data-state="zero"] .mouth-happy{opacity:1;transform:scale(1)}
+.mouth-worried{fill:none;stroke:var(--state-deep);stroke-width:6.5;stroke-linecap:round}
+.mouth-waiting ellipse:first-child{fill:var(--state-deep)}
+.mouth-waiting .mouth-inner{fill:#5b2330}
+.mouth-open{fill:#5b2330}
+.tongue{fill:#ff8fa3}
+.mouth-line{fill:none;stroke:var(--state-deep);stroke-width:6;stroke-linecap:round}
+.badge{opacity:0;transform:scale(.4) rotate(-18deg);transform-origin:226px 52px;
+  transition:opacity .4s var(--ease),transform .65s var(--goo);
+  filter:drop-shadow(0 12px 16px rgba(20,22,28,.28))}
+body[data-state="dangling"] .badge-alert,
+body[data-state="waiting"] .badge-clock,
+body[data-state="zero"] .badge-check{opacity:1;transform:scale(1) rotate(0)}
+.badge>circle:first-child{fill:var(--state-mid);stroke:#fff;stroke-width:4;
+  transition:fill .8s var(--ease)}
+.badge-shine{fill:rgba(255,255,255,.75)}
+.badge-face{fill:#fffdf8}
+.badge path{fill:none;stroke:#fff;stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
+.badge-clock path{stroke:var(--state-deep)}
+.badge-dot{fill:#fff}.badge-clock .badge-dot{fill:var(--state-deep)}
+.sweat{fill:#7dd3fc;stroke:#38bdf8;stroke-width:2;opacity:0;
+  transform-origin:52px 108px;transition:opacity .5s var(--ease)}
+body[data-state="dangling"] .sweat{opacity:.95;animation:sweat-drop 1.9s ease-in infinite}
+@keyframes sweat-drop{0%{transform:translateY(-4px) scale(.8)}55%{transform:translateY(7px) scale(1)}
+  100%{transform:translateY(13px) scale(.92);opacity:0}}
+.sparkles path{fill:#fbbf24;opacity:0;transform-origin:center;transition:opacity .5s var(--ease)}
+body[data-state="zero"] .sparkles path{opacity:1;animation:sparkle-pop 1.6s ease-in-out infinite}
+body[data-state="zero"] .sparkles path:last-child{animation-delay:-.8s}
+@keyframes sparkle-pop{0%,100%{transform:scale(.75) rotate(0)}50%{transform:scale(1.18) rotate(18deg)}}
+.particle{position:absolute;border-radius:50%;
+  background:radial-gradient(circle at 32% 28%,#fff,var(--state-light) 42%,var(--state-deep));
+  box-shadow:0 6px 12px rgba(20,22,28,.2);
   transition:background .8s var(--ease);animation:floaty 4.4s ease-in-out infinite}
 .p1{width:11px;height:11px;left:-9%;top:22%}.p2{width:7px;height:7px;right:-6%;top:16%;animation-delay:-1.2s}
 .p3{width:9px;height:9px;right:-11%;bottom:26%;animation-delay:-2.1s}
@@ -277,10 +387,13 @@ body[data-state="waiting"] .mouth{transform:scaleX(.55)}
 .clone{position:absolute;left:62%;top:8%;width:44%;pointer-events:none;
   animation:clone-in .7s var(--goo) both}
 .clone svg{width:100%;height:auto;overflow:visible;
-  filter:drop-shadow(0 18px 26px rgba(20,22,28,.18))}
-.clone-shield{fill:var(--amber-soft);stroke:var(--amber)}
-.clone .eye-ring{stroke:var(--amber);animation:none}
-.clone .eye-pupil{fill:var(--amber)}
+  filter:drop-shadow(0 18px 26px rgba(20,22,28,.22))}
+.clone-edge{fill:#b45309;stroke:#92400e}
+.clone-shield{fill:#fbbf24;stroke:#92400e}
+.clone-face{fill:#fff1d6}
+.clone-eye{stroke:#92400e}
+.clone-iris{fill:#f59e0b;stroke:#92400e}
+.clone-mouth{stroke:#92400e}
 .clone-tag{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);white-space:nowrap;
   font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
   background:var(--amber);color:#fff;padding:4px 11px;border-radius:99px;box-shadow:var(--shadow-sm)}
