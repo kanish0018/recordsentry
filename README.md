@@ -26,8 +26,12 @@ re-scans to prove the count is zero.
 
 - `backend/` — scanner, prober, claim drill, quarantine/restore, audit log,
   and the API handler (runs on Lambda; also runs locally for development).
-- `frontend/` — the security console: one verdict number, the evidence
-  checklist, the approval gate, the pipeline, and the audit log.
+- `frontend/` — the product site and live console in one page: a hero whose
+  sentinel mirrors the real state (dangling → waiting at the gate → zero),
+  how-it-works and proof sections, the architecture, then the working
+  console — verdict number, evidence checklist, approval gate, pipeline,
+  quarantine/restore, certificate, and audit log. A demo reset returns the
+  flow to its starting state, including after a dismissal.
 - `infra/` — the AWS template (Lambda, API Gateway, DynamoDB, S3 + CloudFront,
   EventBridge schedule, SNS alerts).
 
@@ -52,4 +56,6 @@ python3 -m unittest discover -s backend/tests -v
 ## Deploy
 
 See `infra/README.md`. Everything runs on AWS Free Tier at demo scale; the
-only standing cost is the Route 53 hosted zone.
+only standing cost is the Route 53 hosted zone ($0.50/month). The console
+calls `/api/*` on its own origin; CloudFront routes it to the HTTP API, so
+nothing in the frontend changes at deploy time.
