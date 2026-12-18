@@ -437,7 +437,7 @@ $("swapBtn").addEventListener("click", () => {
   let startX = 0, startY = 0, moved = 0;
   el.addEventListener("pointerdown", (e) => {
     dragging = true; moved = 0; startX = e.clientX - tx; startY = e.clientY - ty;
-    el.setPointerCapture(e.pointerId); kick();
+    try { el.setPointerCapture(e.pointerId); } catch (_) {} kick();
   });
   el.addEventListener("pointermove", (e) => {
     if (!dragging) return;
@@ -587,3 +587,208 @@ document.addEventListener("scroll", () => {
   const max = document.documentElement.scrollHeight - innerHeight;
   $("scrollProgress").style.width = (max > 0 ? (scrollY / max) * 100 : 0) + "%";
 }, { passive: true });
+
+/* ---- reel elements: clone assign/merge, tab badge, carousel word+drag,
+   CTA pullable blob, card tilt ---- */
+(() => {
+  const clone = $("clone"), bar = $("cloneBar"), role = $("cloneRole");
+  const roles = ["Quarantine copy", "Saved original", "Audit proof", "Restore point"];
+  let ri = 0;
+  new MutationObserver(() => { bar.hidden = clone.hidden; })
+    .observe(clone, { attributes: true, attributeFilter: ["hidden"] });
+  $("cloneSwapBtn").addEventListener("click", () => {
+    ri = (ri + 1) % roles.length;
+    role.textContent = roles[ri];
+    document.querySelector(".clone-tag").textContent = roles[ri].toLowerCase();
+    clone.animate([{ transform: "scale(.88) rotate(-3deg)" }, { transform: "scale(1)" }],
+      { duration: 480, easing: "cubic-bezier(.34,1.56,.64,1)" });
+  });
+  $("cloneMergeBtn").addEventListener("click", () => $("sentinel").dispatchEvent(
+    new PointerEvent("pointerdown", { bubbles: true })));
+  // merge via sentinel click path: simulate release after down
+  $("cloneMergeBtn").addEventListener("click", () => $("sentinel").dispatchEvent(
+    new PointerEvent("pointerup", { bubbles: true })));
+})();
+
+// Tab orb badge swaps with the tab (accessory morph).
+const TAB_BADGES = { finds: "◎", proves: "⚑", fixes: "✓" };
+document.querySelectorAll("[data-tab]").forEach((btn) =>
+  btn.addEventListener("click", () => { $("orbBadge").textContent = TAB_BADGES[btn.dataset.tab]; }));
+
+// Carousel giant word syncs with active card; drag/swipe + arrow keys.
+(() => {
+  const words = ["FINGERPRINT", "404", "CLAIM", "GATE", "ZERO"];
+  const word = $("carouselWord"), dots = $("carDots");
+  const sync = () => {
+    const i = [...dots.children].findIndex((d) => d.classList.contains("on"));
+    if (i >= 0 && word.textContent !== words[i]) {
+      word.textContent = words[i];
+      word.animate([{ opacity: 0, transform: "translate(-50%,-50%) scale(.94)" },
+                    { opacity: 1, transform: "translate(-50%,-50%) scale(1)" }],
+                   { duration: 550, easing: "cubic-bezier(.22,1,.36,1)" });
+    }
+  };
+  new MutationObserver(sync).observe(dots, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  sync();
+  let startX = null;
+  const view = document.querySelector(".carousel-viewport");
+  view.addEventListener("pointerdown", (e) => { startX = e.clientX; });
+  view.addEventListener("pointerup", (e) => {
+    if (startX === null) return;
+    const dx = e.clientX - startX; startX = null;
+    if (dx < -42) $("carNext").click(); else if (dx > 42) $("carPrev").click();
+  });
+  document.addEventListener("keydown", (e) => {
+    const r = view.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    if (e.key === "ArrowRight") $("carNext").click();
+    if (e.key === "ArrowLeft") $("carPrev").click();
+  });
+})();
+
+// Closing CTA blob: pull it, it springs back with squash-and-stretch.
+(() => {
+  const el = $("ctaBlob"); if (!el) return;
+  let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, drag = false, raf = null, sx = 0, sy = 0;
+  const spring = () => {
+    const k = drag ? 0.34 : 0.06, damp = drag ? 0.72 : 0.84;
+    vx = (vx + (tx - x) * k) * damp; vy = (vy + (ty - y) * k) * damp;
+    x += vx; y += vy;
+    const st = Math.min(0.36, Math.hypot(x, y) / 420);
+    el.style.transform = `translate(${x}px,${y}px) rotate(${x * 0.05}deg) scale(${1 + st},${1 - st * 0.45})`;
+    if (drag || Math.hypot(vx, vy) > 0.08 || Math.hypot(x - tx, y - ty) > 0.4)
+      raf = requestAnimationFrame(spring);
+    else { raf = null; el.style.transform = ""; }
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(spring); };
+  el.addEventListener("pointerdown", (e) => {
+    drag = true; sx = e.clientX - tx; sy = e.clientY - ty;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {} kick();
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    tx = Math.max(-170, Math.min(170, e.clientX - sx));
+    ty = Math.max(-110, Math.min(110, e.clientY - sy)); kick();
+  });
+  const release = () => { drag = false; tx = 0; ty = 0; kick(); };
+  el.addEventListener("pointerup", release);
+  el.addEventListener("pointercancel", release);
+})();
+
+// Gentle 3D tilt on spotlight cards (fine pointers only).
+if (matchMedia("(hover:hover) and (pointer:fine)").matches &&
+    !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+  document.querySelectorAll(".spot").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      const rx = ((e.clientY - r.top) / r.height - 0.5) * -4;
+      const ry = ((e.clientX - r.left) / r.width - 0.5) * 5;
+      card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-3px)`;
+    });
+    card.addEventListener("pointerleave", () => { card.style.transform = ""; });
+  });
+}
+
+/* ---- FAQ, toasts, confetti on zero, shortcuts, arch explorer, footer ---- */
+document.querySelectorAll(".faq-item").forEach((item) => {
+  const q = item.querySelector(".faq-q"), a = item.querySelector(".faq-a");
+  q.addEventListener("click", () => {
+    const open = item.classList.toggle("open");
+    q.setAttribute("aria-expanded", String(open));
+    a.style.maxHeight = open ? a.scrollHeight + "px" : "0";
+    document.querySelectorAll(".faq-item.open").forEach((other) => {
+      if (other !== item) { other.classList.remove("open");
+        other.querySelector(".faq-a").style.maxHeight = "0";
+        other.querySelector(".faq-q").setAttribute("aria-expanded", "false"); }
+    });
+  });
+});
+
+function toast(message, icon = "✓") {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = `<i>${icon}</i><span></span>`;
+  el.querySelector("span").textContent = message;
+  $("toasts").appendChild(el);
+  setTimeout(() => { el.classList.add("leaving"); setTimeout(() => el.remove(), 420); }, 3600);
+}
+
+// Confetti burst when the count reaches zero (canvas, own implementation).
+let confettiRunning = false;
+function confetti() {
+  if (confettiRunning || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  confettiRunning = true;
+  const cv = $("confetti"), ctx = cv.getContext("2d");
+  cv.width = innerWidth; cv.height = innerHeight;
+  const colors = ["#10b981", "#6ee7b7", "#f59e0b", "#f43f5e", "#16130f"];
+  const parts = Array.from({ length: 130 }, () => ({
+    x: innerWidth / 2 + (Math.random() - 0.5) * innerWidth * 0.5,
+    y: innerHeight * 0.32, vx: (Math.random() - 0.5) * 11,
+    vy: -Math.random() * 10 - 4, s: 5 + Math.random() * 7,
+    r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+    c: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  const start = performance.now();
+  const tick = (now) => {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    parts.forEach((p) => {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.34; p.vx *= 0.99; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.62); ctx.restore();
+    });
+    if (now - start < 2400) requestAnimationFrame(tick);
+    else { ctx.clearRect(0, 0, cv.width, cv.height); confettiRunning = false; }
+  };
+  requestAnimationFrame(tick);
+}
+
+// Watch live state: toast on transitions, confetti + toast on reaching zero,
+// footer state pill stays in sync.
+let lastMode = document.body.dataset.state;
+new MutationObserver(() => {
+  const mode = document.body.dataset.state;
+  $("footerState").textContent = "state: " + mode.toUpperCase();
+  if (mode === lastMode) return;
+  if (mode === "zero" && lastMode !== "zero") { confetti(); toast("Zero dangling records — certified.", "0"); }
+  else if (mode === "waiting") toast("Takeover proven — waiting at the human gate.", "!");
+  else if (mode === "dangling" && lastMode === "zero") toast("Fresh demo planted — one claimable address.", "↺");
+  lastMode = mode;
+}).observe(document.body, { attributes: true, attributeFilter: ["data-state"] });
+$("footerState").textContent = "state: " + lastMode.toUpperCase();
+$("toTopBtn").addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+$("resetBtn").addEventListener("click", () => toast("Demo reset — fresh name planted.", "↺"));
+$("certBtn").addEventListener("click", () => toast("Certificate downloaded.", "↓"));
+
+// Architecture explorer: hover/tap a box, it explains itself.
+const ARCH_NOTES = [
+  "EventBridge wakes the scanner every day — forgotten subdomains get remembered.",
+  "Lambda does the work: scan, prove, claim drill, gate, quarantine. One function, least-privilege IAM.",
+  "Route 53 + S3 are the real records and buckets acted on — not a mock of them.",
+  "The human gate: a named role approves, or dismisses only with a written reason.",
+  "DynamoDB keeps the exact saved originals and the full audit log.",
+  "Re-scan to 0 and a certificate is issued — the number that has to be zero.",
+];
+document.querySelectorAll(".arch-box").forEach((box, i) => {
+  const show = () => {
+    document.querySelectorAll(".arch-box").forEach((b) => b.classList.toggle("lit", b === box));
+    $("archDetail").textContent = ARCH_NOTES[i];
+  };
+  box.addEventListener("pointerenter", show);
+  box.addEventListener("click", show);
+});
+
+// Keyboard shortcuts (ignored while typing).
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === "s") $("scanBtn").click();
+  else if (k === "d" && !$("drillBtn").disabled) $("drillBtn").click();
+  else if (k === "g") $("gateCard").scrollIntoView({ behavior: "smooth", block: "center" });
+  else if (k === "t") $("themeToggle").click();
+  else if (k === "?") {
+    const el = document.querySelector(".shortcuts");
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  }
+});
