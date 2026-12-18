@@ -1,5 +1,6 @@
 "use strict";
-// Set to the deployed API URL when the console is hosted separately (CloudFront).
+// Same-origin API: locally the demo server answers /api/*, and on AWS the
+// CloudFront distribution routes /api/* to the HTTP API. No edits at deploy.
 const API_BASE = "";
 const $ = (id) => document.getElementById(id);
 let state = null;

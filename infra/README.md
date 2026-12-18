@@ -22,16 +22,18 @@ sam build -t infra/template.yaml
 sam deploy --guided   # HostedZoneId, ZoneName, optional AlertEmail
 ```
 
-Then publish the console and point it at the API:
+Then publish the console:
 
 ```bash
 aws s3 sync frontend/ "s3://<FrontendBucketName>/" --delete
 aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
 ```
 
-The console calls `/api/...` on its own origin locally; when hosted on
-CloudFront, set the API base in `frontend/app.js` (`API_BASE`) to the
-`ApiUrl` output, or add an `/api/*` CloudFront behaviour to the API origin.
+No frontend edits after deploy. The console calls `/api/...` on its own
+origin, and the CloudFront distribution in the template already routes
+`/api/*` to the HTTP API origin (no caching, query strings forwarded), so
+the site works same-origin exactly as it does locally. The `ApiUrl` output
+is only for calling the API directly while debugging.
 
 ## What gets created
 
