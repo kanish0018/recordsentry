@@ -397,113 +397,149 @@ $("swapBtn").addEventListener("click", () => {
   }, 4000);
 });
 
-// Drag/pull the sentinel: anchored jelly physics. The body stays near
-// home and stretches ALONG the drag axis (volume-preserving squash
-// across it), the shader grows a goo bulge toward the pointer, and on
-// release an underdamped spring snaps it back with elastic overshoot
-// and a decaying wobble. A hard pull past the threshold tears off the
-// quarantine clone; clicking merges it back with a spring.
+// Drag/pull the sentinel: ragdoll jelly physics. Grab it anywhere —
+// the body follows the hand on a spring with lag and overshoot, tilts
+// from grab-point torque, stretches along its velocity, and on release
+// flies with the throw momentum, bounces off soft stage walls and
+// settles home with a decaying wobble. A hard pull tears off the
+// quarantine clone; clicking merges it back. Touch uses the same
+// pointer path (touch-action:none on the sentinel, so no scroll fight).
 window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover: 0, energy: 0 };
 (() => {
   const el = $("sentinel"), clone = $("clone");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // spring state: centre offset (x,y), velocity, wobble oscillator
   let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0;
+  let rot = 0, rotV = 0;                 // ragdoll tilt (deg) + angular vel
   let dragging = false, raf = null, torn = false, lastT = 0;
-  let wob = 0, wobV = 0;              // squash wobble after release
-  let dragDist = 0, dragAng = 0;      // pointer pull, for stretch axis
-  let hover = 0, hoverTarget = 0;     // eased hover lift / shader energy
+  let wob = 0, wobV = 0;
+  let dragDist = 0, dragAng = 0;
+  let hover = 0, hoverTarget = 0;
+  let grabDX = 0, grabDY = 0;            // grab point offset from centre
   let lastPX = 0, lastPY = 0, lastPT = 0, throwX = 0, throwY = 0;
-  const TEAR = 165;                   // px pull that tears the clone off
-  // External kick (state morphs, merge): feeds the wobble oscillator.
+  const TEAR = 175;
+  const WALL_X = 165, WALL_UP = -120, WALL_DOWN = 135;  // soft stage bounds
   window.__jellyKick = (amount) => { if (!reduced) { wobV += amount; kick(); } };
   const render = () => {
-    // stretch: soft-capped so it never looks distorted, axis-aligned
-    const pull = dragging ? dragDist : Math.hypot(x, y) * 1.9;
-    const s = 0.21 * Math.tanh(pull / 210) + wob;
-    const ang = dragging ? dragAng : Math.atan2(y, x);
+    // stretch along motion: pull axis while held, velocity axis in flight
+    const speed = Math.hypot(vx, vy);
+    const pull = dragging ? dragDist : Math.hypot(x, y) * 1.35;
+    const s = Math.min(.3, .2 * Math.tanh(pull / 200) +
+      .13 * Math.tanh(speed / 650)) + wob;
+    const ang = dragging ? dragAng
+      : speed > 40 ? Math.atan2(vy, vx) : Math.atan2(y, x);
     const deg = ang * 180 / Math.PI;
-    const hs = 1 + hover * 0.035;
+    const hs = 1 + hover * 0.03;
     el.style.transform =
-      `translate(${x}px,${y - hover * 5}px) rotate(${deg}deg) ` +
-      `scale(${(1 + s) * hs},${(1 - s * 0.52) * hs}) rotate(${-deg}deg)`;
+      `translate(${x}px,${y - hover * 5}px) rotate(${rot}deg) ` +
+      `rotate(${deg}deg) scale(${(1 + s) * hs},${(1 - s * 0.52) * hs}) rotate(${-deg}deg)`;
     window.__pose.x = x; window.__pose.y = y;
     window.__pose.stretch = s; window.__pose.angle = ang;
     window.__pose.sx = 1 + s; window.__pose.hover = hover;
-    window.__pose.energy = Math.min(1, Math.abs(wob) * 2.4 + hover * .45 +
-      Math.hypot(vx, vy) / 900);
+    window.__pose.energy = Math.min(1, Math.abs(wob) * 2.4 + hover * .45 + speed / 900);
+  };
+  const substep = (dt) => {
+    if (dragging) {
+      // hand spring: firm but laggy, so the body trails and overshoots
+      const k = 190, c = 17;
+      vx += ((tx - x) * k - vx * c) * dt;
+      vy += ((ty - y) * k - vy * c) * dt;
+      // torque: grabbing off-centre twists the body as it moves
+      const torque = (grabDX * vy - grabDY * vx) * 0.000045;
+      rotV += (torque * 60 - rot * 26 - rotV * 7.5) * dt;
+    } else {
+      // home spring: underdamped, bounce and settle ~1.2s
+      const k = 95, c = 8.2;
+      vx += (-x * k - vx * c) * dt;
+      vy += (-y * k - vy * c) * dt;
+      rotV += (-rot * 60 - rotV * 6.5) * dt;
+    }
+    x += vx * dt; y += vy * dt;
+    rot += rotV * dt;
+    rot = Math.max(-24, Math.min(24, rot));
+    // soft walls: bounce with squash kick, never leave the stage
+    if (x < -WALL_X || x > WALL_X) {
+      x = Math.max(-WALL_X, Math.min(WALL_X, x));
+      if (Math.abs(vx) > 60) wobV -= Math.min(3, Math.abs(vx) / 220);
+      vx = -vx * 0.42; rotV += vx * 0.012;
+    }
+    if (y < WALL_UP || y > WALL_DOWN) {
+      y = Math.max(WALL_UP, Math.min(WALL_DOWN, y));
+      if (Math.abs(vy) > 60) wobV -= Math.min(3, Math.abs(vy) / 220);
+      vy = -vy * 0.42;
+    }
+    wobV += (-wob * 300 - wobV * 7) * dt;
+    wob += wobV * dt;
   };
   const step = (now) => {
-    const dt = Math.min(0.032, Math.max(0.001, (now - lastT) / 1000 || 0.016));
+    let dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000 || 0.016));
     lastT = now;
-    // underdamped spring: stiff snap-back, visible overshoot, settles ~1s
-    const k = dragging ? 260 : 150, c = dragging ? 26 : 10.5;
-    vx += ((tx - x) * k - vx * c) * dt;
-    vy += ((ty - y) * k - vy * c) * dt;
-    x += vx * dt; y += vy * dt;
-    // wobble oscillator kicked on release, decays like jelly
-    wobV += (-wob * 320 - wobV * 7.5) * dt;
-    wob += wobV * dt;
+    const n = Math.max(1, Math.round(dt / (1 / 240)));   // stable substeps
+    for (let i = 0; i < n; i++) substep(dt / n);
     hover += (hoverTarget - hover) * Math.min(1, dt * 9);
     render();
-    const busy = dragging || Math.hypot(vx, vy) > 3 ||
-      Math.hypot(x - tx, y - ty) > 0.35 || Math.abs(wob) > 0.002 ||
-      Math.abs(hoverTarget - hover) > 0.01;
+    const busy = dragging || Math.hypot(vx, vy) > 4 ||
+      Math.hypot(x, y) > 0.4 || Math.abs(wob) > 0.002 ||
+      Math.abs(rot) > 0.05 || Math.abs(hoverTarget - hover) > 0.01;
     raf = busy ? requestAnimationFrame(step) : null;
-    if (!raf) { x = tx; y = ty; wob = 0; render(); }
+    if (!raf) { x = y = rot = 0; vx = vy = rotV = wob = 0; render(); }
   };
   const kick = () => { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(step); } };
   let startX = 0, startY = 0, moved = 0;
   el.addEventListener("pointerenter", () => {
     hoverTarget = 1;
-    if (!reduced && !dragging) wobV += 0.55;   // happy little perk-up
+    if (!reduced && !dragging) wobV += 0.5;
     kick();
   });
   el.addEventListener("pointerleave", () => { hoverTarget = 0; kick(); });
   el.addEventListener("pointerdown", (e) => {
     dragging = true; moved = 0; dragDist = 0;
     startX = e.clientX; startY = e.clientY;
+    const r = el.getBoundingClientRect();
+    grabDX = e.clientX - (r.left + r.width / 2);
+    grabDY = e.clientY - (r.top + r.height / 2);
     lastPX = e.clientX; lastPY = e.clientY; lastPT = performance.now();
     throwX = 0; throwY = 0;
-    try { el.setPointerCapture(e.pointerId); } catch (_) {} kick();
+    // catching a flying jelly keeps some momentum, kills the rest
+    vx *= 0.35; vy *= 0.35; rotV *= 0.4;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault(); kick();
   });
   el.addEventListener("pointermove", (e) => {
     if (!dragging) return;
     let dx = e.clientX - startX, dy = e.clientY - startY;
-    const d = Math.hypot(dx, dy), cap = 240;
+    const d = Math.hypot(dx, dy), cap = 265;
     if (d > cap) { dx *= cap / d; dy *= cap / d; }
     dragDist = Math.min(d, cap);
     dragAng = Math.atan2(dy, dx);
     moved = Math.max(moved, dragDist);
-    // track pointer velocity so release can throw the jelly a little
     const nowP = performance.now(), dtP = Math.max(8, nowP - lastPT);
-    throwX = throwX * .55 + ((e.clientX - lastPX) / dtP * 1000) * .45;
-    throwY = throwY * .55 + ((e.clientY - lastPY) / dtP * 1000) * .45;
+    throwX = throwX * .5 + ((e.clientX - lastPX) / dtP * 1000) * .5;
+    throwY = throwY * .5 + ((e.clientY - lastPY) / dtP * 1000) * .5;
     lastPX = e.clientX; lastPY = e.clientY; lastPT = nowP;
-    // anchored: centre follows only part of the pull, body stretches rest
-    tx = dx * 0.30; ty = dy * 0.30;
+    // body follows the hand most of the way; the rest is goo stretch
+    tx = dx * 0.62; ty = dy * 0.62;
     if (dragDist > TEAR && !torn) {
       torn = true; clone.hidden = false; clone.classList.remove("leaving");
       $("stageCaption").textContent =
         "Pulled apart \u2014 that piece is the quarantine copy. Click the sentinel to merge it back.";
-      wobV += 2.6;  // recoil snap when the piece tears off
+      wobV += 2.6; vx -= Math.cos(dragAng) * 130; vy -= Math.sin(dragAng) * 130;
     }
     kick();
   });
   const release = () => {
     if (!dragging) return;
     dragging = false;
-    if (moved < 6 && torn) {           // click = merge back
+    if (moved < 6 && torn) {
       torn = false; clone.classList.add("leaving");
       setTimeout(() => { clone.hidden = true; }, 540);
       wobV -= 2.2;
       if (state) render();
     } else if (!reduced) {
-      // elastic snap-back: wobble amplitude from how far it was stretched,
-      // plus a capped throw from pointer velocity for a lively release
-      wobV -= Math.min(5.2, dragDist / 34);
-      vx += Math.max(-260, Math.min(260, throwX * .16));
-      vy += Math.max(-260, Math.min(260, throwY * .16));
+      // throw: release velocity carries the body, home spring reels it in
+      wobV -= Math.min(4.6, dragDist / 42);
+      vx = Math.max(-850, Math.min(850, throwX * 0.62));
+      vy = Math.max(-850, Math.min(850, throwY * 0.62));
+      rotV += Math.max(-160, Math.min(160, (grabDX * throwY - grabDY * throwX) * 0.0016));
     }
     tx = 0; ty = 0; dragDist = 0; kick();
   };
@@ -518,9 +554,8 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover:
       hover += (hoverTarget - hover) * 0.08;
       const sag = window.__sag || 0;
       const fy = Math.sin(t * 1.25) * 10 + sag - hover * 6;
-      // idle breathing: slow volume-preserving swell, faster when hovered
       const breath = reduced ? 0 : Math.sin(t * (1.7 + hover * .9)) * (0.016 + hover * .01);
-      const hs = 1 + hover * 0.035;
+      const hs = 1 + hover * 0.03;
       el.style.transform = `translateY(${fy}px) rotate(${Math.sin(t * 0.9) * 1.3}deg) scale(${(1 + breath + Math.abs(sag) * 0.0016) * hs},${(1 - breath * .72 - Math.abs(sag) * 0.0022) * hs})`;
       window.__pose.y = fy; window.__pose.x = 0;
       window.__pose.stretch = breath; window.__pose.sx = 1 + breath;
@@ -533,7 +568,6 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover:
   new IntersectionObserver((es) => es.forEach((e) => {
     window.__pose.visible = e.isIntersecting;
   }), { rootMargin: "120px" }).observe(el);
-  // Blinking: irregular interval, occasional double-blink.
   if (!reduced) {
     const blink = () => {
       if (window.__pose.visible && !document.hidden) {
@@ -548,8 +582,6 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover:
     };
     setTimeout(blink, 1600);
   }
-  // State morphs (DANGLING/WAITING/ZERO) kick the jelly so the colour
-  // transition lands with a physical bounce, not just a fade.
   let lastState = document.body.dataset.state;
   new MutationObserver(() => {
     const s = document.body.dataset.state;
@@ -557,32 +589,56 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover:
   }).observe(document.body, { attributes: true, attributeFilter: ["data-state"] });
 })();
 
-// Pupil + glint follow the pointer; the eye leans toward it.
-let pupilRect = null, pupilQueued = false, pupilEvent = null;
-addEventListener("scroll", () => { pupilRect = null; }, { passive: true });
-addEventListener("resize", () => { pupilRect = null; });
-document.addEventListener("pointermove", (e) => {
-  pupilEvent = e;
-  if (pupilQueued || !window.__pose.visible) return;
-  pupilQueued = true;
-  requestAnimationFrame(() => { pupilQueued = false; movePupil(pupilEvent); });
-}, { passive: true });
-function movePupil(e) {
-  const pupil = $("eyePupil"); if (!pupil || !e) return;
-  if (!pupilRect) pupilRect = $("sentinel").getBoundingClientRect();
-  const r = pupilRect;
-  const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
-  const dy = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
-  const px = Math.max(-12, Math.min(12, dx * 30));
-  const py = Math.max(-10, Math.min(10, dy * 26));
-  pupil.style.transform = `translate(${px}px,${py}px)`;
-  // whole face leans a few px toward the pointer for parallax depth
+// Eyes follow the cursor anywhere on the page: iris+pupils spring
+// toward it (clamped inside the sclera, elliptical), face leans a
+// little for parallax. Blink stays on the eye group, untouched.
+(() => {
   const host = $("sentinel");
-  host.style.setProperty("--look-x", (px * .38).toFixed(2));
-  host.style.setProperty("--look-y", (py * .38).toFixed(2));
-  const glint = $("eyeGlint");
-  if (glint) glint.style.transform = `translate(${px * 0.85}px,${py * 0.85}px)`;
-}
+  const pupils = host.querySelectorAll(".pupil");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let gx = 0, gy = 0, gvx = 0, gvy = 0, tgx = 0, tgy = 0, raf = null, lastT = 0;
+  let rect = null;
+  const measure = () => { rect = host.getBoundingClientRect(); };
+  addEventListener("scroll", () => { rect = null; }, { passive: true });
+  addEventListener("resize", () => { rect = null; });
+  const apply = () => {
+    const t = `translate(${gx.toFixed(2)}px,${gy.toFixed(2)}px)`;
+    pupils.forEach((p) => { p.style.transform = t; });
+    host.style.setProperty("--look-x", (gx * .55).toFixed(2));
+    host.style.setProperty("--look-y", (gy * .55).toFixed(2));
+  };
+  const step = (now) => {
+    const dt = Math.min(0.04, Math.max(0.001, (now - lastT) / 1000 || 0.016));
+    lastT = now;
+    if (reduced) { gx = tgx; gy = tgy; }
+    else {
+      // critically-damped-ish spring: quick saccade, soft landing
+      gvx += ((tgx - gx) * 210 - gvx * 24) * dt;
+      gvy += ((tgy - gy) * 210 - gvy * 24) * dt;
+      gx += gvx * dt; gy += gvy * dt;
+    }
+    apply();
+    const busy = Math.hypot(tgx - gx, tgy - gy) > 0.03 || Math.hypot(gvx, gvy) > 0.4;
+    raf = busy ? requestAnimationFrame(step) : null;
+  };
+  const kick = () => { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(step); } };
+  document.addEventListener("pointermove", (e) => {
+    if (!window.__pose.visible) return;
+    if (!rect) measure();
+    const cx = rect.left + rect.width / 2 + window.__pose.x;
+    const cy = rect.top + rect.height / 2 + window.__pose.y;
+    const dx = e.clientX - cx, dy = e.clientY - cy;
+    const d = Math.hypot(dx, dy) || 1;
+    // response grows with distance, saturates at the sclera edge
+    const reach = Math.tanh(d / 340);
+    tgx = (dx / d) * reach * 6.4;
+    tgy = (dy / d) * reach * 5.2;
+    kick();
+  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => {
+    tgx = 0; tgy = 0; kick();   // gaze drifts back to centre
+  });
+})();
 
 // Custom cursor (dot + spring-trailing ring, grows on hoverables, "drag"
 // label on the sentinel), subtle trail particles, hero spotlight glow.

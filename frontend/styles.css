@@ -210,7 +210,8 @@ body[data-state="zero"] .j2{stop-color:#a9e8c8}body[data-state="zero"] .j3{stop-
 .rim-low{stroke:rgba(255,255,255,.34);stroke-width:4}
 .ground-shadow{fill:rgba(0,0,0,.38)}
 .drop{fill:var(--state);opacity:.75}
-.face{transform:translate(calc(var(--look-x,0)*1px),calc(var(--look-y,0)*1px));transition:transform .18s ease-out}
+.face{transform:translate(calc(var(--look-x,0)*1px),calc(var(--look-y,0)*1px))}
+.pupil{will-change:transform}
 .sclera{fill:rgba(255,255,255,.92)}
 .iris{fill:#241a17}.eye ellipse{fill:#241a17}.eye .sclera{fill:rgba(255,255,255,.92)}
 .catch{fill:#fff}.catch2{fill:#fff;opacity:.85}
