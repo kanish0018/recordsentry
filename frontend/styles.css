@@ -131,45 +131,38 @@ body.cursor-label-on .cursor-label{opacity:1}
 .sentinel-wrap{position:relative;border-radius:14px;overflow:hidden;isolation:isolate;
   border:1px solid rgba(159,228,228,.22);
   background:
-    radial-gradient(72% 62% at 50% 34%,color-mix(in srgb,var(--state) 30%,transparent),transparent 70%),
-    radial-gradient(90% 80% at 50% 0%,rgba(37,177,177,.34),transparent 62%),
+    radial-gradient(68% 58% at 50% 40%,color-mix(in srgb,var(--state) 24%,transparent),transparent 72%),
+    radial-gradient(90% 80% at 50% 0%,rgba(37,177,177,.22),transparent 62%),
     radial-gradient(120% 90% at 50% 112%,rgba(141,217,217,.20),transparent 58%),
-    linear-gradient(180deg,#2e2a27,var(--charcoal) 46%,#1d1a18);
+    linear-gradient(180deg,#26302e,#1b2221 52%,#141918);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -60px 90px rgba(0,0,0,.42);
   min-height:478px;display:grid;place-items:center;padding:74px 18px 30px}
 .sentinel-wrap::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
-  background-image:radial-gradient(circle,rgba(159,228,228,.20) 1px,transparent 1.35px);
+  background-image:radial-gradient(circle,rgba(159,228,228,.11) 1px,transparent 1.35px);
   background-size:19px 19px;
   -webkit-mask-image:radial-gradient(78% 72% at 50% 42%,#000 30%,transparent 96%);
   mask-image:radial-gradient(78% 72% at 50% 42%,#000 30%,transparent 96%)}
 .sentinel-wrap::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
-  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.07) 46%,transparent 60%)}
+  background:radial-gradient(60% 46% at 50% 44%,rgba(255,255,255,.06),transparent 70%)}
 .stage-ring{position:absolute;z-index:0;left:50%;top:52%;border-radius:50%;
   border:1px solid rgba(159,228,228,.20);transform:translate(-50%,-50%);pointer-events:none}
-.ring-a{width:372px;height:372px}
-.ring-b{width:478px;height:478px;border-style:dashed;border-color:rgba(159,228,228,.13);
-  animation:ringSpin 46s linear infinite}
+.ring-a{width:398px;height:398px;border-color:rgba(159,228,228,.14)}
+.ring-b{display:none}
 @keyframes ringSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 .stage-floor{position:absolute;z-index:0;left:50%;bottom:34px;width:66%;height:54px;
   transform:translateX(-50%);border-radius:50%;pointer-events:none;
   background:radial-gradient(50% 50% at 50% 50%,
-    color-mix(in srgb,var(--state) 42%,transparent),transparent 72%)}
-.giant-word{position:absolute;z-index:1;top:100px;left:50%;transform:translateX(-50%);
+    color-mix(in srgb,var(--state) 26%,transparent),transparent 72%)}
+.giant-word{position:absolute;z-index:1;top:96px;left:50%;transform:translateX(-50%);
   font-family:var(--jelly);font-size:clamp(54px,6.2vw,82px);line-height:1;
-  letter-spacing:.015em;white-space:nowrap;pointer-events:none;
-  color:transparent;-webkit-text-stroke:1.2px rgba(220,245,245,.55);
-  background:linear-gradient(102deg,rgba(255,255,255,.16) 0%,rgba(159,228,228,.34) 30%,
-    rgba(255,255,255,.62) 47%,color-mix(in srgb,var(--state) 42%,transparent) 63%,
-    rgba(141,217,217,.30) 82%,rgba(255,255,255,.14) 100%);
-  -webkit-background-clip:text;background-clip:text}
-.giant-word::after{content:attr(data-word);position:absolute;left:3px;top:4px;z-index:-1;
-  color:transparent;-webkit-text-stroke:1.6px color-mix(in srgb,var(--state) 52%,transparent);
-  opacity:.75}
+  letter-spacing:.02em;white-space:nowrap;pointer-events:none;
+  color:rgba(235,248,247,.94);
+  text-shadow:0 2px 30px color-mix(in srgb,var(--state) 45%,transparent)}
 .giant-word.pop{animation:giantPop .6s var(--spring)}
 @keyframes giantPop{0%{transform:translateX(-50%) scale(.9);opacity:.3}
   100%{transform:translateX(-50%) scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.ring-b{animation:none}}
-.sentinel{position:relative;z-index:2;will-change:transform;width:min(330px,78%);aspect-ratio:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.sentinel{position:relative;z-index:2;will-change:transform;width:min(344px,80%);aspect-ratio:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .sentinel:active{cursor:grabbing}
 .sentinel svg{width:100%;height:100%;overflow:visible;display:block;position:relative;z-index:2}
 #jellyCanvas{position:absolute;inset:-8%;width:116%;height:116%;pointer-events:none;z-index:1}
@@ -195,9 +188,9 @@ body.cursor-label-on .cursor-label{opacity:1}
 .sentinel.webgl-on .blob-body,.sentinel.webgl-on .blob-inner,
 .sentinel.webgl-on .blob-core,.sentinel.webgl-on .inner-bubbles,
 .sentinel.webgl-on .droplets,.sentinel.webgl-on .ground-shadow{opacity:0}
-.sentinel.webgl-on .gloss-main{opacity:.34}
-.sentinel.webgl-on .gloss-side{opacity:.5}
-.sentinel.webgl-on .rim{opacity:.55}
+.sentinel.webgl-on .gloss-main,.sentinel.webgl-on .gloss-dot{opacity:0}
+.sentinel.webgl-on .gloss-side{opacity:0}
+.sentinel.webgl-on .rim{opacity:0}
 /* jelly svg paint */
 .j1{stop-color:#fff6ef}.j2{stop-color:#f7b09a}.j3{stop-color:#e85d68}.j4{stop-color:#b51f31}
 body[data-state="waiting"] .j2{stop-color:#ffd98a}body[data-state="waiting"] .j3{stop-color:#eda93c}body[data-state="waiting"] .j4{stop-color:#a95f06}
@@ -224,7 +217,7 @@ body[data-state="zero"] .j2{stop-color:#a9e8c8}body[data-state="zero"] .j3{stop-
 .lid{fill:none;stroke:rgba(91,35,32,.55);stroke-width:4.5;stroke-linecap:round}
 .eye{transform-box:fill-box;transform-origin:center;transition:transform .09s ease-in}
 .sentinel.blinking .eye{transform:scaleY(.08)}
-.brow{fill:none;stroke:#5b2320;stroke-width:6.5;stroke-linecap:round;transition:transform .45s var(--spring)}
+.brow{fill:none;stroke:rgba(70,26,24,.82);stroke-width:5;stroke-linecap:round;transition:transform .45s var(--spring)}
 .brow-l{transform-origin:122px 124px}.brow-r{transform-origin:198px 124px}
 body[data-state="dangling"] .brow-l{transform:rotate(9deg) translateY(3px)}
 body[data-state="dangling"] .brow-r{transform:rotate(-9deg) translateY(3px)}
@@ -233,11 +226,11 @@ body[data-state="waiting"] .brow-r{transform:rotate(5deg) translateY(-6px)}
 body[data-state="zero"] .brow-l{transform:rotate(-7deg) translateY(-4px)}
 body[data-state="zero"] .brow-r{transform:rotate(7deg) translateY(-4px)}
 .nose-glint{fill:rgba(255,255,255,.38)}
-.cheek{fill:rgba(255,105,105,.42);transition:opacity .5s}
-body[data-state="zero"] .cheek{fill:rgba(255,130,130,.58)}
-body[data-state="waiting"] .cheek{fill:rgba(255,150,90,.40)}
+.cheek{fill:rgba(255,110,110,.30);transition:opacity .5s}
+body[data-state="zero"] .cheek{fill:rgba(255,130,130,.40)}
+body[data-state="waiting"] .cheek{fill:rgba(255,150,90,.30)}
 .freckles circle{fill:rgba(91,35,32,.34)}
-.mouth{fill:none;stroke:#5b2320;stroke-width:6;stroke-linecap:round;transform-origin:160px 211px}
+.mouth{fill:none;stroke:rgba(70,26,24,.88);stroke-width:5.5;stroke-linecap:round;transform-origin:160px 211px}
 .mouth-worried{animation:worryWobble 1.7s ease-in-out infinite}
 @keyframes worryWobble{50%{transform:translateY(1.6px) rotate(.7deg)}}
 .mouth-waiting ellipse:first-child{fill:#5b2320;stroke:none}
@@ -256,10 +249,10 @@ body[data-state="waiting"] .mouth-worried,body[data-state="waiting"] .badge-aler
 body[data-state="waiting"] .mouth-waiting,body[data-state="waiting"] .badge-clock{display:block}
 body[data-state="zero"] .mouth-worried,body[data-state="zero"] .badge-alert{display:none}
 body[data-state="zero"] .mouth-happy,body[data-state="zero"] .badge-check{display:block}
-.badge{transform-origin:262px 58px;animation:badgeBob 2.6s ease-in-out infinite}
+.badge{transform-origin:256px 54px;animation:badgeBob 2.6s ease-in-out infinite}
 @keyframes badgeBob{50%{transform:translateY(-5px) rotate(4deg)}}
-.badge circle{fill:url(#chrome);stroke:var(--state);stroke-width:3}
-.badge path{fill:none;stroke:var(--state);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.badge circle{fill:#ffffff;stroke:var(--state);stroke-width:2.5}
+.badge path{fill:none;stroke:var(--state);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
 .badge-dot{fill:var(--state);stroke:none}
 @media (prefers-reduced-motion:reduce){
   .inner-bubbles .bubble,.mouth-worried,.mouth-waiting,.mouth-happy,.sparkle,.badge{animation:none}

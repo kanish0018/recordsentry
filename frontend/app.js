@@ -553,7 +553,7 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover:
   let lastState = document.body.dataset.state;
   new MutationObserver(() => {
     const s = document.body.dataset.state;
-    if (s !== lastState) { lastState = s; window.__jellyKick(2.4); }
+    if (s !== lastState) { lastState = s; window.__jellyKick(1.5); }
   }).observe(document.body, { attributes: true, attributeFilter: ["data-state"] });
 })();
 
@@ -865,125 +865,83 @@ uniform vec2 uDrag; uniform float uClone; uniform float uSquash;
 uniform float uHover; uniform float uEnergy; uniform vec3 uRipple;
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 float blob(vec2 p,vec2 c,float r){return length(p-c)-r;}
-float hash(float n){return fract(sin(n)*43758.5453);}
 void main(){
   vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y);
   float t=uTime;
   float pull=length(uDrag);
   vec2 dir=pull>.001?uDrag/pull:vec2(1.,0.);
-  // anchored centre, gentle bob that lifts on hover
-  vec2 c=vec2(uDrag.x*.16,.02+sin(t*1.6)*.018+uHover*.035+uDrag.y*.16);
+  vec2 c=vec2(uDrag.x*.16,.01+sin(t*1.5)*.014+uHover*.03+uDrag.y*.16);
   vec2 q=uv-c;
-  // liquid-metal cursor ripple: expanding ring displaces the surface
-  float ripD=length(uv-uRipple.xy);
-  float ripRing=exp(-pow((ripD-(1.-uRipple.z)*.85)*9.,2.))*uRipple.z;
-  q+=normalize(q+vec2(.001))*ripRing*.028;
   float along=dot(q,dir), across=dot(q,vec2(-dir.y,dir.x));
-  along/=1.+uSquash; across/=1.-uSquash*.52;
+  along/=1.+uSquash; across/=1.-uSquash*.5;
   q=dir*along+vec2(-dir.y,dir.x)*across;
+  q.y/=0.94;                                   // soft inflated dome, wider than tall
   float ang=atan(q.y,q.x);
-  // breathing radius + travelling surface wobble (energy raises amplitude)
-  float breathe=sin(t*1.7)*.010*(1.+uHover*.7);
-  float wob=sin(ang*3.+t*2.2)*(.012+uEnergy*.014)
-           +sin(ang*5.-t*3.1)*(.007+uEnergy*.008)
-           +sin(ang*8.+t*4.3)*.0035;
-  float bodyR=.54+breathe+wob;
+  float breathe=sin(t*1.6)*.006*(1.+uHover*.6);
+  float wob=sin(ang*3.+t*2.)*(.004+uEnergy*.006);   // barely-there life, smooth silhouette
+  float bodyR=.555+breathe+wob;
   float d=blob(q,vec2(0.),bodyR);
   float dBody=d;
-  // crown droplet: a small satellite perched on top, merged by goo
-  vec2 crown=c+vec2(sin(t*1.3)*.05,.585+breathe+sin(t*2.1)*.012);
-  d=smin(d,blob(uv,crown,.052+uEnergy*.010),.13);
-  // goo bulge reaching toward the pointer while dragging
+  // goo bulge toward pointer while dragging
   if(pull>.02){
     vec2 tip=c+dir*(.40+pull*.55);
     d=smin(d,blob(uv,tip,.20+pull*.10),.34);
-    d=smin(d,blob(uv,mix(c,tip,.55),.13+pull*.05),.30);
-    d=smin(d,blob(uv,mix(c,tip,.30),.085+pull*.035),.26);
+    d=smin(d,blob(uv,mix(c,tip,.55),.12+pull*.05),.30);
   }
-  // orbiting droplets with depth: near ones bigger/brighter, far ones dim
-  float dropGlow=0.;
-  for(int i=0;i<4;i++){
+  // three small clean satellite droplets, slow orbit
+  float dropShade=0.;
+  for(int i=0;i<3;i++){
     float fi=float(i);
-    float a=t*(.32+fi*.07)+fi*1.93;
-    float depth=.5+.5*sin(a+1.2);              // 0 far .. 1 near
-    vec2 dc=c+vec2(cos(a)*(.74+.05*sin(t+fi)),sin(a)*.60+.04*cos(t*1.3+fi));
-    float dr=(.026+.030*depth)+.010*sin(fi*3.+t*2.);
+    float a=t*(.22+fi*.05)+fi*2.25;
+    vec2 dc=c+vec2(cos(a)*.80,sin(a)*.62+.05);
+    float dr=.030+.012*sin(fi*2.7+t*1.6);
     float dd=blob(uv,dc,dr);
-    d=smin(d,dd,.07);
-    dropGlow=max(dropGlow,smoothstep(.05,-.02,dd)*depth);
+    d=smin(d,dd,.05);
+    dropShade=max(dropShade,smoothstep(.02,-.02,dd));
   }
-  // pulled clone: three-sphere goo strand, then a second blob separates
+  // pulled clone with goo strand
   if(uClone>.01){
     vec2 cc=c+vec2(.95*uClone,-.62*uClone);
-    d=smin(d,blob(uv,cc,.34*uClone),.42);
-    d=smin(d,blob(uv,mix(c,cc,.55),.10*uClone),.30);
-    d=smin(d,blob(uv,mix(c,cc,.30),.065*uClone),.24);
-    d=smin(d,blob(uv,mix(c,cc,.78),.075*uClone),.24);
+    d=smin(d,blob(uv,cc,.33*uClone),.42);
+    d=smin(d,blob(uv,mix(c,cc,.55),.095*uClone),.30);
+    d=smin(d,blob(uv,mix(c,cc,.30),.06*uClone),.24);
   }
-  float aa=2.2/min(uRes.x,uRes.y);
+  float aa=2.4/min(uRes.x,uRes.y);
   float alpha=smoothstep(aa,-aa,d);
-  // dynamic contact shadow: tightens/darkens as the jelly settles,
-  // spreads and fades as it lifts or stretches
-  float lift=clamp(c.y+uHover*.05,-.1,.22);
-  float shW=.72+pull*.35-lift*.5;
-  float sh=smoothstep(shW,.08,length((uv-vec2(c.x,-.80))*vec2(1.,3.4)))
-           *(.26-lift*.55)*(1.-alpha);
-  if(alpha<=0.){gl_FragColor=vec4(vec3(.02,.05,.05),max(sh,0.));return;}
-  // ---- material ----
-  // pseudo-normal from body-local position; z falls off at the silhouette
-  float rr=clamp(length(q)/.60,0.,1.);
-  vec3 n=normalize(vec3(q*1.35,sqrt(max(1.-rr*rr,.02))+.22));
-  vec3 light=normalize(vec3(-.55,.78,.68));
-  vec3 view=vec3(0.,0.,1.);
-  float diff=max(dot(n,light),0.);
-  float wrap=pow(clamp((dot(n,light)+.65)/1.65,0.,1.),1.6);   // soft wrap diffuse
-  // subsurface scattering: light bleeding through the thin rim opposite
-  // the light, tinted by the state colour — the gummy translucency cue
-  float sss=pow(clamp(dot(normalize(vec2(q.x,q.y)+vec2(.001)),normalize(vec2(.55,-.78)))*.5+.5,0.,1.),3.)
-           *smoothstep(.05,.42,rr);
-  // fresnel rim, two tones: cool sky rim top, warm bounce rim bottom
-  float fres=pow(1.-max(n.z,0.),2.6);
-  float rimTop=fres*smoothstep(-.2,.75,q.y);
-  float rimBot=fres*smoothstep(.25,-.75,q.y);
-  // dual speculars: tight glossy highlight + broad sheen, plus a sparkle
-  vec3 hv=normalize(light+view);
-  float spec=pow(max(dot(n,hv),0.),90.);
-  float sheen=pow(max(dot(n,hv),0.),14.);
-  float sparkle=pow(max(dot(n,normalize(vec3(-.35,.85,.75))),0.),120.);
-  // inner core glow: a brighter heart low in the body, pulsing gently
-  float core=smoothstep(.52,.05,length((uv-c-vec2(0.,-.16))*vec2(1.,1.18)))
-            *(.16+.05*sin(t*2.3)+uEnergy*.10);
-  // rising inner bubbles, clipped to the body, wobbling as they climb
-  float bubbles=0.;
-  for(int i=0;i<4;i++){
-    float fi=float(i);
-    float seed=hash(fi*7.31);
-    float rise=fract(t*(.045+seed*.05)+seed*9.);
-    vec2 bp=c+vec2((seed-.5)*.72+sin(t*1.8+fi*2.4)*.035,-.44+rise*.82);
-    float br=.018+seed*.030;
-    float bd=length(uv-bp)-br;
-    bubbles=max(bubbles,smoothstep(.012,-.012,bd)*sin(rise*3.14159));
-  }
-  bubbles*=smoothstep(.02,-.10,dBody);
-  // caustic belly light: moving interference bands low in the body
-  float belly=smoothstep(.55,-.45,uv.y-c.y);
-  float caustic=pow(.5+.5*sin((uv.x-c.x)*16.+sin((uv.y-c.y)*11.+t*1.9)*2.2+t*1.4),3.)
-               *belly*.16;
-  // ambient occlusion toward the base + colour assembly
-  float ao=smoothstep(-.62,.25,uv.y-c.y)*.22+.78;
-  vec3 col=mix(uDeep,uCol,.30+.62*wrap);
-  col=mix(col,vec3(1.),belly*.20+core);
-  col+=uCol*sss*.55;                              // gummy translucency
-  col+=vec3(.75,.92,1.)*rimTop*.34;               // cool rim
-  col+=vec3(1.,.82,.62)*rimBot*.20;               // warm bounce
-  col+=sheen*.16+spec*.55+sparkle*.8;
-  col+=vec3(.85,.97,1.)*ripRing*.38;   // chrome ripple highlight
-  col+=vec3(1.)*bubbles*.30+caustic;
-  col+=dropGlow*.10;
-  col*=ao;
-  // state-colour halo bleeding just outside the silhouette
-  float halo=smoothstep(.16,.0,d)*(1.-alpha)*.16;
-  vec3 outCol=mix(vec3(.02,.05,.05),col,alpha)+uCol*halo;
+  // soft contact shadow
+  float lift=clamp(c.y+uHover*.05,-.08,.18);
+  float shW=.78+pull*.3-lift*.45;
+  float sh=smoothstep(shW,.10,length((uv-vec2(c.x,-.82))*vec2(1.,3.6)))
+           *(.30-lift*.6)*(1.-alpha);
+  if(alpha<=0.){gl_FragColor=vec4(vec3(.015,.04,.045),max(sh,0.));return;}
+  // ---- clean glossy material ----
+  float rr=clamp(length(q)/bodyR,0.,1.);
+  vec3 n=normalize(vec3(q*1.15,sqrt(max(1.-rr*rr,.015))+.30));
+  vec3 light=normalize(vec3(-.48,.72,.72));
+  float wrap=pow(clamp((dot(n,light)+.7)/1.7,0.,1.),1.5);
+  // vertical colour ramp: pale crown -> saturated body -> deep base
+  float vert=smoothstep(-.62,.68,uv.y-c.y);
+  vec3 col=mix(uDeep,uCol,.25+.55*vert);
+  col=mix(col,vec3(1.),pow(vert,2.4)*.42*wrap);          // luminous top
+  col=mix(col,uCol,.30*wrap);                             // saturated lit side
+  // gentle subsurface glow low in the body
+  float core=smoothstep(.58,.05,length((uv-c-vec2(0.,-.20))*vec2(1.,1.25)));
+  col+=uCol*core*.16;
+  // one clean specular + broad sheen (no smears, no sparkles)
+  vec3 hv=normalize(light+vec3(0.,0.,1.));
+  float ndh=max(dot(n,hv),0.);
+  col+=pow(ndh,52.)*.62+pow(ndh,9.)*.13;
+  // subtle fresnel rim, tinted by state colour
+  float fres=pow(1.-max(n.z,0.),3.);
+  col+=mix(vec3(1.),uCol,.55)*fres*.20;
+  // cursor ripple: faint expanding sheen only
+  float ripD=length(uv-uRipple.xy);
+  float ripRing=exp(-pow((ripD-(1.-uRipple.z)*.85)*10.,2.))*uRipple.z;
+  col+=vec3(1.)*ripRing*.14;
+  col+=dropShade*.06;
+  col*= .88+.12*smoothstep(-.62,.3,uv.y-c.y);             // soft base AO
+  float halo=smoothstep(.14,.0,d)*(1.-alpha)*.13;
+  vec3 outCol=mix(vec3(.015,.04,.045),col,alpha)+uCol*halo;
   gl_FragColor=vec4(outCol,max(alpha,max(sh,halo)));
 }
 `;
@@ -1006,9 +964,9 @@ void main(){
   ["uRes","uTime","uCol","uDeep","uDrag","uClone","uSquash","uHover","uEnergy","uRipple"].forEach(
     (n) => { U[n] = gl.getUniformLocation(prog, n); });
   const PAL = {
-    dangling: [[.92,.30,.34],[.52,.07,.15]],
-    waiting:  [[.98,.62,.16],[.58,.32,.02]],
-    zero:     [[.16,.80,.53],[.02,.38,.27]],
+    dangling: [[.94,.27,.32],[.50,.06,.13]],
+    waiting:  [[.97,.63,.14],[.55,.30,.01]],
+    zero:     [[.13,.76,.50],[.01,.36,.24]],
   };
   let col = PAL.dangling[0].slice(), deep = PAL.dangling[1].slice(), cloneAmt = 0;
   let ripple = [0, 0, 0], lastRipple = 0;
@@ -1044,8 +1002,8 @@ void main(){
     else if (gap < 17.5 && quality < 1) { quality = Math.min(1, quality * 1.06); resize(); }
     const target = PAL[document.body.dataset.state] || PAL.dangling;
     for (let i = 0; i < 3; i++) {
-      col[i] += (target[0][i] - col[i]) * .045;
-      deep[i] += (target[1][i] - deep[i]) * .045;
+      col[i] += (target[0][i] - col[i]) * .10;
+      deep[i] += (target[1][i] - deep[i]) * .10;
     }
     const cloneEl = $("clone");
     cloneAmt += (((cloneEl && !cloneEl.hidden) ? 1 : 0) - cloneAmt) * .06;
