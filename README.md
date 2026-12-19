@@ -26,8 +26,9 @@ re-scans to prove the count is zero.
 
 - `backend/` — scanner, prober, claim drill, quarantine/restore, audit log,
   and the API handler (runs on Lambda; also runs locally for development).
-- `frontend/` — the product site and live console in one page: a hero whose
-  sentinel mirrors the real state (dangling → waiting at the gate → zero),
+- `frontend/` — the product site and live console in one page: a hero DNS
+  record graph and evidence terminal mirroring the real state
+  (dangling → waiting at the gate → zero),
   how-it-works and proof sections, the architecture, then the working
   console — verdict number, evidence checklist, approval gate, pipeline,
   quarantine/restore, certificate, and audit log. A demo reset starts the
@@ -62,7 +63,3 @@ only standing cost is the Route 53 hosted zone ($0.50/month). The console
 calls `/api/*` on its own origin; CloudFront routes it to the HTTP API, so
 nothing in the frontend changes at deploy time.
 
-## Credits
-
-Jelly sentinel and scroll-scene interaction inspired by Jellico by Aryan Rana (7frames_aryan):
-https://github.com/7framesaryan/jellico — shader and code here are our own.
