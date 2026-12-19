@@ -151,8 +151,8 @@ body.cursor-label-on .cursor-label{opacity:1}
 @keyframes ringSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 .stage-floor{position:absolute;z-index:0;left:50%;bottom:34px;width:66%;height:54px;
   transform:translateX(-50%);border-radius:50%;pointer-events:none;
-  background:radial-gradient(50% 50% at 50% 50%,
-    color-mix(in srgb,var(--state) 26%,transparent),transparent 72%)}
+  background:radial-gradient(50% 50% at 50% 50%,rgba(0,0,0,.52),
+    color-mix(in srgb,var(--state) 20%,transparent) 55%,transparent 74%)}
 .giant-word{position:absolute;z-index:1;top:96px;left:50%;transform:translateX(-50%);
   font-family:var(--jelly);font-size:clamp(54px,6.2vw,82px);line-height:1;
   letter-spacing:.02em;white-space:nowrap;pointer-events:none;
@@ -210,7 +210,7 @@ body[data-state="zero"] .j2{stop-color:#a9e8c8}body[data-state="zero"] .j3{stop-
 .rim-low{stroke:rgba(255,255,255,.34);stroke-width:4}
 .ground-shadow{fill:rgba(0,0,0,.38)}
 .drop{fill:var(--state);opacity:.75}
-.face{transform:translate(calc(var(--look-x,0)*1px),calc(var(--look-y,0)*1px))}
+.face{transform:translate(calc((var(--look-x,0) + var(--face-x,0))*1px),calc((var(--look-y,0) + var(--face-y,0))*1px)) scaleY(var(--face-sy,1));transform-origin:160px 170px}
 .pupil{will-change:transform}
 .sclera{fill:rgba(255,255,255,.92)}
 .iris{fill:#241a17}.eye ellipse{fill:#241a17}.eye .sclera{fill:rgba(255,255,255,.92)}
@@ -245,7 +245,20 @@ body[data-state="waiting"] .cheek{fill:rgba(255,150,90,.30)}
 .sparkle{fill:rgba(255,255,255,.88);opacity:0;transform-origin:center;animation:sparkleTwinkle 3.4s ease-in-out infinite}
 .sp2{animation-delay:-1.7s}
 @keyframes sparkleTwinkle{0%,72%,100%{opacity:0;transform:scale(.55) rotate(0deg)}82%{opacity:.95;transform:scale(1.08) rotate(18deg)}}
-.mouth-waiting,.mouth-happy,.badge-clock,.badge-check{display:none}
+.mouth-waiting,.mouth-happy,.mouth-o,.badge-clock,.badge-check{display:none}
+.mouth-o ellipse:first-child{fill:#5b2320;stroke:none}
+/* touch reaction: surprised o-mouth, raised brows, squeezed eyes when
+   strained, cheeks flush — the face feels the hand */
+.sentinel.touched .mouth-worried,.sentinel.touched .mouth-happy,
+.sentinel.poked .mouth-worried,.sentinel.poked .mouth-happy{display:none}
+.sentinel.touched .mouth-o,.sentinel.poked .mouth-o{display:block}
+body[data-state="waiting"] .sentinel.touched .mouth-o{display:none}
+.sentinel.touched .brow-l,.sentinel.poked .brow-l{transform:rotate(-8deg) translateY(-8px)}
+.sentinel.touched .brow-r,.sentinel.poked .brow-r{transform:rotate(8deg) translateY(-8px)}
+.sentinel.touched .eye{transform:scaleY(.86)}
+.sentinel.strained .eye{transform:scale(.82,.62)}
+.sentinel.touched .cheek,.sentinel.poked .cheek{opacity:1;fill:rgba(255,105,105,.48)}
+.eye{transition:transform .16s ease-out}
 body[data-state="waiting"] .mouth-worried,body[data-state="waiting"] .badge-alert{display:none}
 body[data-state="waiting"] .mouth-waiting,body[data-state="waiting"] .badge-clock{display:block}
 body[data-state="zero"] .mouth-worried,body[data-state="zero"] .badge-alert{display:none}

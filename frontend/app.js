@@ -397,170 +397,312 @@ $("swapBtn").addEventListener("click", () => {
   }, 4000);
 });
 
-// Drag/pull the sentinel: ragdoll jelly physics. Grab it anywhere —
-// the body follows the hand on a spring with lag and overshoot, tilts
-// from grab-point torque, stretches along its velocity, and on release
-// flies with the throw momentum, bounces off soft stage walls and
-// settles home with a decaying wobble. A hard pull tears off the
-// quarantine clone; clicking merges it back. Touch uses the same
-// pointer path (touch-action:none on the sentinel, so no scroll fight).
-window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover: 0, energy: 0 };
+// Drag/pull the sentinel: soft-body jelly physics. The body has mass:
+// it trails the hand on a spring, dents where fingers grab, stretches
+// toward the hand with a thinning goo neck, sags under gravity when
+// lifted, and on release flies with real momentum under gravity,
+// squashes on floor/wall impact with energy loss, and settles through
+// decaying surface-ripple modes (quadrupole + triangular wobble).
+// A hard pull tears off the quarantine clone (neck thins, then snaps
+// with recoil); clicking merges it back. Touch uses the same pointer
+// path (touch-action:none on the sentinel, so no scroll fight).
+window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true,
+  hover: 0, energy: 0, dentX: 0, dentY: 0, dent: 0, w2: 0, w2ang: 0,
+  w3: 0, w3ph: 0, sag: 0, neck: 0, neckAng: 0, strand: 0, clone: 0,
+  dropX: 0, dropY: 0 };
 (() => {
   const el = $("sentinel"), clone = $("clone");
+  const floorEl = document.querySelector(".stage-floor");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0;
-  let rot = 0, rotV = 0;                 // ragdoll tilt (deg) + angular vel
-  let dragging = false, raf = null, torn = false, lastT = 0;
-  let wob = 0, wobV = 0;
-  let dragDist = 0, dragAng = 0;
+  // body state (px, px/s, deg)
+  let x = 0, y = 0, vx = 0, vy = 0, rot = 0, rotV = 0;
+  // deformation modes: w2 quadrupole stretch, w3 triangular ripple,
+  // dent local indentation, sag gravity elongation
+  let w2 = 0, w2v = 0, w2ang = 0, w3 = 0, w3v = 0, w3ph = 0;
+  let dent = 0, dentV = 0, dentAng = 0, sag = 0, sagV = 0;
+  let faceX = 0, faceY = 0, faceVX = 0, faceVY = 0;   // interior lag
+  let dropX = 0, dropY = 0, dropVX = 0, dropVY = 0;   // droplet lag
+  let cloneAmt = 0, cloneV = 0, strand = 0;           // clone + goo strand
+  let dragging = false, raf = null, torn = false, lastT = 0, airborne = false;
   let hover = 0, hoverTarget = 0;
-  let grabDX = 0, grabDY = 0;            // grab point offset from centre
-  let lastPX = 0, lastPY = 0, lastPT = 0, throwX = 0, throwY = 0;
-  const TEAR = 175;
-  const WALL_X = 165, WALL_UP = -120, WALL_DOWN = 135;  // soft stage bounds
-  window.__jellyKick = (amount) => { if (!reduced) { wobV += amount; kick(); } };
+  let grabDX = 0, grabDY = 0;            // grab offset from centre (px)
+  let handDX = 0, handDY = 0;            // hand travel from grab point
+  let handVX = 0, handVY = 0, lastPX = 0, lastPY = 0, lastPT = 0;
+  let startX = 0, startY = 0, moved = 0, restT = 0, downT = 0;
+  const TEAR = 212;
+  const WALL_X = 168, CEIL = -128, FLOOR = 104;
+  const GRAV = 1450;                     // px/s^2, jelly-scale gravity
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  window.__jellyKick = (amount) => {
+    if (!reduced) { w2v += amount * 9; w3v += amount * 14; kick(); }
+  };
+  window.__jellyState = () => ({ x, y, vx, vy, rot, w2, w3, dent, sag,
+    dragging, torn, cloneAmt, strand });
+  const excite = (impact, ang) => {      // impact -> ripple modes
+    const a = clamp(impact / 900, 0, 1);
+    w2ang = ang; w2v -= a * 34; w3v += a * 58; w3ph = ang * 3;
+  };
   const render = () => {
-    // stretch along motion: pull axis while held, velocity axis in flight
     const speed = Math.hypot(vx, vy);
-    const pull = dragging ? dragDist : Math.hypot(x, y) * 1.35;
-    const s = Math.min(.3, .2 * Math.tanh(pull / 200) +
-      .13 * Math.tanh(speed / 650)) + wob;
-    const ang = dragging ? dragAng
-      : speed > 40 ? Math.atan2(vy, vx) : Math.atan2(y, x);
+    const pullD = Math.hypot(handDX, handDY);
+    // axis stretch: velocity elongation + pull elongation + w2 mode.
+    // Perpendicular scale is 1/sqrt(1+s): volume is preserved.
+    let s = .16 * Math.tanh(speed / 620) + w2 * .16;
+    if (dragging) s += .20 * Math.tanh(Math.max(0, pullD - 46) / 190);
+    s = clamp(s, -.34, .46);
+    const ang = dragging && pullD > 24 ? Math.atan2(handDY, handDX)
+      : speed > 60 ? Math.atan2(vy, vx) : w2ang;
     const deg = ang * 180 / Math.PI;
-    const hs = 1 + hover * 0.03;
+    const hs = 1 + hover * 0.025;
+    const sy = 1 / Math.sqrt(1 + s);
     el.style.transform =
-      `translate(${x}px,${y - hover * 5}px) rotate(${rot}deg) ` +
-      `rotate(${deg}deg) scale(${(1 + s) * hs},${(1 - s * 0.52) * hs}) rotate(${-deg}deg)`;
-    window.__pose.x = x; window.__pose.y = y;
-    window.__pose.stretch = s; window.__pose.angle = ang;
-    window.__pose.sx = 1 + s; window.__pose.hover = hover;
-    window.__pose.energy = Math.min(1, Math.abs(wob) * 2.4 + hover * .45 + speed / 900);
+      `translate(${x}px,${y - hover * 4}px) rotate(${rot}deg) ` +
+      `rotate(${deg}deg) scale(${(1 + s) * hs},${sy * hs}) rotate(${-deg}deg)`;
+    // face is soft interior: lags the shell, deforms less
+    el.style.setProperty("--face-x", faceX.toFixed(2));
+    el.style.setProperty("--face-y", faceY.toFixed(2));
+    el.style.setProperty("--face-sy", (1 - (1 - sy) * .45).toFixed(3));
+    // floor shadow lives on the stage, not on the body: it stays on
+    // the floor, tracks x, shrinks/fades as the jelly lifts
+    if (floorEl) {
+      const lift = clamp(-y / 150, -.55, 1);
+      const spread = 1 + Math.max(0, s) * .5 + clamp(y / FLOOR, 0, 1) * .18;
+      floorEl.style.transform =
+        `translateX(calc(-50% + ${(x * .9).toFixed(1)}px)) ` +
+        `scale(${(spread * (1 - lift * .22)).toFixed(3)},${(1 - lift * .3).toFixed(3)})`;
+      floorEl.style.opacity = (1 - lift * .55).toFixed(3);
+    }
+    const P = window.__pose;
+    P.x = x; P.y = y; P.stretch = s; P.angle = ang; P.sx = 1 + s;
+    P.hover = hover;
+    P.energy = clamp(Math.abs(w2) * 1.6 + Math.abs(w3) * 1.8 +
+      hover * .4 + speed / 950, 0, 1);
+    P.dent = dent;
+    P.dentX = Math.cos(dentAng) * .52; P.dentY = -Math.sin(dentAng) * .52;
+    P.w2 = w2; P.w2ang = w2ang; P.w3 = w3; P.w3ph = w3ph; P.sag = sag;
+    P.neck = dragging && !torn ? clamp((pullD - 70) / (TEAR - 70), 0, 1) : 0;
+    P.neckAng = Math.atan2(handDY, handDX);
+    P.strand = strand; P.clone = cloneAmt;
+    P.dropX = dropX; P.dropY = dropY;
   };
   const substep = (dt) => {
     if (dragging) {
-      // hand spring: firm but laggy, so the body trails and overshoots
-      const k = 190, c = 17;
-      vx += ((tx - x) * k - vx * c) * dt;
-      vy += ((ty - y) * k - vy * c) * dt;
-      // torque: grabbing off-centre twists the body as it moves
-      const torque = (grabDX * vy - grabDY * vx) * 0.000045;
-      rotV += (torque * 60 - rot * 26 - rotV * 7.5) * dt;
+      // elastic hand: body follows most of the travel up close, less
+      // at full stretch (the rest becomes neck elongation, not slide)
+      const d = Math.hypot(handDX, handDY);
+      const follow = .86 - .38 * Math.tanh(d / 210);
+      const txp = handDX * follow, typ = handDY * follow;
+      const k = 300, c = 21;             // firm spring, visible lag
+      vx += ((txp - x) * k - vx * c) * dt;
+      vy += ((typ - y) * k - vy * c + GRAV * .30) * dt;  // held weight
+      // grab torque twists the body; upright spring resists
+      const torque = (grabDX * vy - grabDY * vx) * 0.00042;
+      rotV += (torque * 60 - rot * 15 - rotV * 6.5) * dt;
+      // dent deepens with pull force at the grab point
+      const dentT = clamp(.25 + d / 300, 0, .95);
+      dentV += ((dentT - dent) * 160 - dentV * 13) * dt;
+      // gravity sag grows the higher/faster it is lifted
+      const sagT = clamp(-y / 340 + Math.max(0, -vy) / 3200, 0, .115);
+      sagV += ((sagT - sag) * 90 - sagV * 11) * dt;
     } else {
-      // home spring: underdamped, bounce and settle ~1.2s
-      const k = 95, c = 8.2;
-      vx += (-x * k - vx * c) * dt;
-      vy += (-y * k - vy * c) * dt;
-      rotV += (-rot * 60 - rotV * 6.5) * dt;
+      // free flight: gravity + soft home tether + quadratic air drag.
+      // Tether anchor sits above home so gravity settles it at centre.
+      // gravity pulls down, tether anchor sits above home; the two
+      // balance near centre, gravity wins the arc, floor catches drops
+      const kx = 34, ky = 24, c = 5.0, anchorY = -60;
+      const dragK = .00042 * Math.hypot(vx, vy);
+      vx += (-x * kx - vx * (c + dragK)) * dt;
+      vy += (GRAV - (y - anchorY) * ky - vy * (c + dragK)) * dt;
+      rotV += (-rot * 28 - rotV * 4.6) * dt;
+      dentV += (-dent * 210 - dentV * 9) * dt;   // dent rebounds out
+      const sagT = airborne ? clamp(Math.abs(vy) / 5200, 0, .10) : 0;
+      sagV += ((sagT - sag) * 80 - sagV * 10) * dt;
     }
     x += vx * dt; y += vy * dt;
-    rot += rotV * dt;
-    rot = Math.max(-24, Math.min(24, rot));
-    // soft walls: bounce with squash kick, never leave the stage
+    rot = clamp(rot + rotV * dt, -26, 26);
+    dent += dentV * dt; sag += sagV * dt;
+    // surface ripple modes: w2 ~7Hz, w3 ~11Hz, both decaying
+    w2v += (-w2 * 1900 - w2v * 2.7) * dt; w2 += w2v * dt;
+    w3v += (-w3 * 4700 - w3v * 3.8) * dt; w3 += w3v * dt;
+    w3ph += dt * 2.2;                    // ripple travels around body
+    // interior + droplets trail the shell (secondary motion)
+    faceVX += ((-clamp(vx * .014, -8, 8) - faceX) * 120 - faceVX * 11) * dt;
+    faceVY += ((-clamp(vy * .014, -8, 8) - faceY) * 120 - faceVY * 11) * dt;
+    faceX += faceVX * dt; faceY += faceVY * dt;
+    dropVX += ((-clamp(vx * .00022, -.16, .16) - dropX) * 60 - dropVX * 7) * dt;
+    dropVY += ((-clamp(vy * .00022, -.16, .16) - dropY) * 60 - dropVY * 7) * dt;
+    dropX += dropVX * dt; dropY += dropVY * dt;
+    // clone spring (overshoot on tear) + strand snap decay
+    const cloneT = torn ? 1 : 0;
+    cloneV += ((cloneT - cloneAmt) * 130 - cloneV * 9.5) * dt;
+    cloneAmt += cloneV * dt;
+    if (strand > 0) strand = Math.max(0, strand - dt * 2.6);
+    // walls / ceiling / floor: impact squash, energy loss, friction
     if (x < -WALL_X || x > WALL_X) {
-      x = Math.max(-WALL_X, Math.min(WALL_X, x));
-      if (Math.abs(vx) > 60) wobV -= Math.min(3, Math.abs(vx) / 220);
-      vx = -vx * 0.42; rotV += vx * 0.012;
+      const hit = Math.abs(vx);
+      x = clamp(x, -WALL_X, WALL_X);
+      if (hit > 70) { excite(hit, x > 0 ? 0 : Math.PI); rotV += (x > 0 ? -1 : 1) * hit * .02; }
+      vx = -vx * (hit > 420 ? .5 : .38);
+      vy *= .94;                          // wall friction
     }
-    if (y < WALL_UP || y > WALL_DOWN) {
-      y = Math.max(WALL_UP, Math.min(WALL_DOWN, y));
-      if (Math.abs(vy) > 60) wobV -= Math.min(3, Math.abs(vy) / 220);
-      vy = -vy * 0.42;
+    if (y < CEIL) {
+      const hit = Math.abs(vy);
+      y = CEIL;
+      if (hit > 70) excite(hit, -Math.PI / 2);
+      vy = -vy * .42; vx *= .95;
     }
-    wobV += (-wob * 300 - wobV * 7) * dt;
-    wob += wobV * dt;
+    if (y > FLOOR) {
+      const hit = vy;
+      y = FLOOR;
+      if (hit > 90) {
+        excite(hit, Math.PI / 2);         // floor squash + ripple
+        vy = -hit * clamp(.44 - hit / 3000, .26, .44);
+        rotV += vx * .015;
+        airborne = true;
+      } else {
+        vy = Math.min(vy, 0);
+        vx *= Math.exp(-7 * dt);          // floor friction while resting
+        rotV *= Math.exp(-6 * dt);
+        airborne = false;
+      }
+    } else if (!dragging && y < FLOOR - 26) airborne = true;
   };
   const step = (now) => {
     let dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000 || 0.016));
     lastT = now;
-    const n = Math.max(1, Math.round(dt / (1 / 240)));   // stable substeps
+    const n = Math.max(1, Math.round(dt / (1 / 240)));
     for (let i = 0; i < n; i++) substep(dt / n);
     hover += (hoverTarget - hover) * Math.min(1, dt * 9);
     render();
-    const busy = dragging || Math.hypot(vx, vy) > 4 ||
-      Math.hypot(x, y) > 0.4 || Math.abs(wob) > 0.002 ||
-      Math.abs(rot) > 0.05 || Math.abs(hoverTarget - hover) > 0.01;
-    raf = busy ? requestAnimationFrame(step) : null;
-    if (!raf) { x = y = rot = 0; vx = vy = rotV = wob = 0; render(); }
+    const settled = !dragging && Math.hypot(vx, vy) < 5 &&
+      Math.hypot(x, y) < .6 && Math.abs(w2) < .004 && Math.abs(w3) < .004 &&
+      Math.abs(dent) < .01 && Math.abs(rot) < .08 &&
+      Math.abs(cloneAmt - (torn ? 1 : 0)) < .01 && strand === 0 &&
+      Math.abs(hoverTarget - hover) < .01;
+    restT = settled ? restT + dt : 0;
+    raf = restT < .12 ? requestAnimationFrame(step) : null;
+    if (!raf) {
+      x = y = rot = w2 = w3 = dent = sag = 0;
+      vx = vy = rotV = w2v = w3v = dentV = sagV = 0;
+      faceX = faceY = dropX = dropY = 0; airborne = false;
+      render();
+    }
   };
-  const kick = () => { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(step); } };
-  let startX = 0, startY = 0, moved = 0;
+  const kick = () => { if (!raf) { lastT = performance.now(); restT = 0; raf = requestAnimationFrame(step); } };
   el.addEventListener("pointerenter", () => {
     hoverTarget = 1;
-    if (!reduced && !dragging) wobV += 0.5;
+    if (!reduced && !dragging) { w2v += 5; w3v += 8; }
     kick();
   });
   el.addEventListener("pointerleave", () => { hoverTarget = 0; kick(); });
   el.addEventListener("pointerdown", (e) => {
-    dragging = true; moved = 0; dragDist = 0;
+    dragging = true; moved = 0; handDX = 0; handDY = 0;
     startX = e.clientX; startY = e.clientY;
     const r = el.getBoundingClientRect();
     grabDX = e.clientX - (r.left + r.width / 2);
     grabDY = e.clientY - (r.top + r.height / 2);
+    dentAng = Math.atan2(grabDY, grabDX);
     lastPX = e.clientX; lastPY = e.clientY; lastPT = performance.now();
-    throwX = 0; throwY = 0;
-    // catching a flying jelly keeps some momentum, kills the rest
-    vx *= 0.35; vy *= 0.35; rotV *= 0.4;
+    handVX = 0; handVY = 0;
+    vx *= .45; vy *= .45; rotV *= .5;    // catch: hand absorbs momentum
+    dentV += 3.4;                        // fingers press in, dent deepens
+    downT = performance.now();
+    el.classList.add("touched");         // surprised face while held
+    el.classList.remove("poked");
+    // press squash: body yields away from the touch point
+    const press = clamp(Math.hypot(grabDX, grabDY) / 130, .25, 1);
+    vx -= Math.cos(dentAng) * 55 * press;
+    vy -= Math.sin(dentAng) * 55 * press;
+    w2ang = dentAng; w2v -= 7 * press; w3v += 9 * press;
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
     e.preventDefault(); kick();
   });
   el.addEventListener("pointermove", (e) => {
     if (!dragging) return;
     let dx = e.clientX - startX, dy = e.clientY - startY;
-    const d = Math.hypot(dx, dy), cap = 265;
+    const d = Math.hypot(dx, dy), cap = 280;
     if (d > cap) { dx *= cap / d; dy *= cap / d; }
-    dragDist = Math.min(d, cap);
-    dragAng = Math.atan2(dy, dx);
-    moved = Math.max(moved, dragDist);
+    handDX = dx; handDY = dy;
+    moved = Math.max(moved, Math.min(d, cap));
+    el.classList.toggle("strained", d > 118);   // eyes squeeze under strain
     const nowP = performance.now(), dtP = Math.max(8, nowP - lastPT);
-    throwX = throwX * .5 + ((e.clientX - lastPX) / dtP * 1000) * .5;
-    throwY = throwY * .5 + ((e.clientY - lastPY) / dtP * 1000) * .5;
+    // hand velocity, lightly smoothed so throws keep their snap
+    handVX = handVX * .35 + ((e.clientX - lastPX) / dtP * 1000) * .65;
+    handVY = handVY * .35 + ((e.clientY - lastPY) / dtP * 1000) * .65;
     lastPX = e.clientX; lastPY = e.clientY; lastPT = nowP;
-    // body follows the hand most of the way; the rest is goo stretch
-    tx = dx * 0.62; ty = dy * 0.62;
-    if (dragDist > TEAR && !torn) {
+    if (d > TEAR && !torn && Math.hypot(handVX, handVY) < 680) {
       torn = true; clone.hidden = false; clone.classList.remove("leaving");
+      strand = 1;                        // goo strand, thins then snaps
       $("stageCaption").textContent =
         "Pulled apart \u2014 that piece is the quarantine copy. Click the sentinel to merge it back.";
-      wobV += 2.6; vx -= Math.cos(dragAng) * 130; vy -= Math.sin(dragAng) * 130;
+      // recoil: body snaps back away from the tear, ripple bursts
+      vx -= Math.cos(Math.atan2(dy, dx)) * 210;
+      vy -= Math.sin(Math.atan2(dy, dx)) * 210;
+      excite(760, Math.atan2(dy, dx));
+      dentV -= 3;
     }
     kick();
   });
   const release = () => {
     if (!dragging) return;
     dragging = false;
+    el.classList.remove("touched", "strained");
+    dentV -= 4.2;                        // dent springs back out
+    // tap poke: quick press, no drag -> hop + wobble + o-face
+    if (moved < 7 && performance.now() - downT < 280 && !torn && !reduced) {
+      el.classList.add("poked");
+      setTimeout(() => el.classList.remove("poked"), 520);
+      vy -= 155; vx -= Math.cos(dentAng) * 70;
+      excite(680, dentAng); airborne = true;
+      handDX = 0; handDY = 0; kick(); return;
+    }
     if (moved < 6 && torn) {
       torn = false; clone.classList.add("leaving");
       setTimeout(() => { clone.hidden = true; }, 540);
-      wobV -= 2.2;
+      excite(520, 0);
       if (state) render();
     } else if (!reduced) {
-      // throw: release velocity carries the body, home spring reels it in
-      wobV -= Math.min(4.6, dragDist / 42);
-      vx = Math.max(-850, Math.min(850, throwX * 0.62));
-      vy = Math.max(-850, Math.min(850, throwY * 0.62));
-      rotV += Math.max(-160, Math.min(160, (grabDX * throwY - grabDY * throwX) * 0.0016));
+      // throw: blend body momentum with hand velocity, no discontinuity;
+      // a still hand just lets go and gravity/tether take over
+      const still = Math.hypot(handVX, handVY) < 90;
+      vx = clamp(vx * .55 + (still ? 0 : handVX * .78), -980, 980);
+      vy = clamp(vy * .55 + (still ? 0 : handVY * .78), -980, 980);
+      rotV += clamp((grabDX * handVY - grabDY * handVX) * .0022, -190, 190);
+      airborne = true;
+      excite(clamp(Math.hypot(handDX, handDY) * 2.2, 0, 620),
+             Math.atan2(handDY, handDX));
     }
-    tx = 0; ty = 0; dragDist = 0; kick();
+    handDX = 0; handDY = 0; kick();
   };
   el.addEventListener("pointerup", release);
   el.addEventListener("pointercancel", release);
-  // Idle float when untouched and settled.
+  // Idle: gentle breathing + micro-sway only (no floating sine bob).
   let t0 = performance.now(), lastIdle = 0;
   const idle = (now) => {
-    if (now - lastIdle >= 33 && window.__pose.visible && !document.hidden && !dragging && !raf) {
+    if (now - lastIdle >= 16 && window.__pose.visible && !document.hidden && !dragging && !raf) {
       lastIdle = now;
       const t = (now - t0) / 1000;
       hover += (hoverTarget - hover) * 0.08;
-      const sag = window.__sag || 0;
-      const fy = Math.sin(t * 1.25) * 10 + sag - hover * 6;
-      const breath = reduced ? 0 : Math.sin(t * (1.7 + hover * .9)) * (0.016 + hover * .01);
-      const hs = 1 + hover * 0.03;
-      el.style.transform = `translateY(${fy}px) rotate(${Math.sin(t * 0.9) * 1.3}deg) scale(${(1 + breath + Math.abs(sag) * 0.0016) * hs},${(1 - breath * .72 - Math.abs(sag) * 0.0022) * hs})`;
-      window.__pose.y = fy; window.__pose.x = 0;
+      const sagPx = window.__sag || 0;
+      // layered breathing: slow swell + faster micro-breath, phase-
+      // offset sway/bob/tilt so idle never reads as a robotic loop
+      const breath = reduced ? 0 :
+        Math.sin(t * 1.35 + hover * .5) * (0.011 + hover * .007) +
+        Math.sin(t * 2.9 + 1.3) * 0.0035;
+      const hs = 1 + hover * 0.025;
+      const fy = (Math.sin(t * 1.05) * 2.6 + Math.sin(t * 2.3 + .7) * .8) * (1 - hover * .4)
+        + sagPx - hover * 4;
+      const fx = reduced ? 0 : Math.sin(t * .62 + .4) * 2.2 * (1 - hover * .5);
+      el.style.transform = `translate(${fx}px,${fy}px) rotate(${Math.sin(t * 0.78 + .9) * .9}deg) scale(${(1 + breath + Math.abs(sagPx) * 0.0016) * hs},${(1 - breath * .8 - Math.abs(sagPx) * 0.0022) * hs})`;
+      if (floorEl) {
+        floorEl.style.transform = `translateX(-50%) scale(${1 + breath * .6},1)`;
+        floorEl.style.opacity = 1;
+      }
+      window.__pose.y = fy; window.__pose.x = fx;
       window.__pose.stretch = breath; window.__pose.sx = 1 + breath;
-      window.__pose.hover = hover;
-      window.__pose.energy = hover * .45;
+      window.__pose.hover = hover; window.__pose.energy = hover * .4;
+      window.__pose.dent = 0; window.__pose.neck = 0; window.__pose.sag = 0;
+      window.__pose.w2 = breath * .4; window.__pose.w3 = 0;
     }
     requestAnimationFrame(idle);
   };
@@ -919,6 +1061,8 @@ precision mediump float;
 uniform vec2 uRes; uniform float uTime; uniform vec3 uCol; uniform vec3 uDeep;
 uniform vec2 uDrag; uniform float uClone; uniform float uSquash;
 uniform float uHover; uniform float uEnergy; uniform vec3 uRipple;
+uniform vec4 uWob; uniform vec3 uDent; uniform vec3 uNeck;
+uniform float uSag; uniform vec2 uDrop; uniform float uStrand;
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 float blob(vec2 p,vec2 c,float r){return length(p-c)-r;}
 void main(){
@@ -931,25 +1075,36 @@ void main(){
   float along=dot(q,dir), across=dot(q,vec2(-dir.y,dir.x));
   along/=1.+uSquash; across/=1.-uSquash*.5;
   q=dir*along+vec2(-dir.y,dir.x)*across;
-  q.y/=0.94;                                   // soft inflated dome, wider than tall
+  q.y/=0.94+uSag;                              // dome; sag elongates it downward
   float ang=atan(q.y,q.x);
   float breathe=sin(t*1.6)*.006*(1.+uHover*.6);
-  float wob=sin(ang*3.+t*2.)*(.004+uEnergy*.006);   // barely-there life, smooth silhouette
+  // surface ripple modes from physics: quadrupole + travelling triangle
+  float wob=uWob.x*.09*cos(2.*(ang-uWob.y))
+           +uWob.z*.07*sin(3.*ang+uWob.w)
+           +sin(ang*3.+t*2.)*(.003+uEnergy*.004);
   float bodyR=.555+breathe+wob;
+  bodyR+=uSag*.55*smoothstep(.1,-.6,q.y);   // gravity: bottom-heavy sag
   float d=blob(q,vec2(0.),bodyR);
+  // grab dent: local indentation where fingers press
+  float dentD=length(q-uDent.xy);
+  d+=uDent.z*.17*exp(-dentD*dentD*4.2);
   float dBody=d;
-  // goo bulge toward pointer while dragging
-  if(pull>.02){
-    vec2 tip=c+dir*(.40+pull*.55);
-    d=smin(d,blob(uv,tip,.20+pull*.10),.34);
-    d=smin(d,blob(uv,mix(c,tip,.55),.12+pull*.05),.30);
+  // goo neck toward the hand: stretches and thins as pull grows,
+  // so the tear reads as material failure, not a pop
+  if(uNeck.x>.01){
+    vec2 nd=vec2(cos(uNeck.y),-sin(uNeck.y));
+    vec2 tip=c+nd*(.46+uNeck.x*.62);
+    float thin=1.-uNeck.x*.78;
+    d=smin(d,blob(uv,tip,.185-.045*uNeck.x),.30);
+    d=smin(d,blob(uv,mix(c,tip,.62),.115*thin),.16+.10*thin);
+    d=smin(d,blob(uv,mix(c,tip,.34),.085*thin),.14+.08*thin);
   }
   // three small clean satellite droplets, slow orbit
   float dropShade=0.;
   for(int i=0;i<3;i++){
     float fi=float(i);
     float a=t*(.22+fi*.05)+fi*2.25;
-    vec2 dc=c+vec2(cos(a)*.80,sin(a)*.62+.05);
+    vec2 dc=c+uDrop*(.6+fi*.35)+vec2(cos(a)*.80,sin(a)*.62+.05);
     float dr=.030+.012*sin(fi*2.7+t*1.6);
     float dd=blob(uv,dc,dr);
     d=smin(d,dd,.05);
@@ -959,17 +1114,16 @@ void main(){
   if(uClone>.01){
     vec2 cc=c+vec2(.95*uClone,-.62*uClone);
     d=smin(d,blob(uv,cc,.33*uClone),.42);
-    d=smin(d,blob(uv,mix(c,cc,.55),.095*uClone),.30);
-    d=smin(d,blob(uv,mix(c,cc,.30),.06*uClone),.24);
+    // strand thins to a thread, then snaps (uStrand decays in physics)
+    float sr=uStrand*uStrand;
+    if(sr>.01){
+      d=smin(d,blob(uv,mix(c,cc,.58),.085*sr),.20*sr+.02);
+      d=smin(d,blob(uv,mix(c,cc,.34),.055*sr),.16*sr+.02);
+    }
   }
   float aa=2.4/min(uRes.x,uRes.y);
   float alpha=smoothstep(aa,-aa,d);
-  // soft contact shadow
-  float lift=clamp(c.y+uHover*.05,-.08,.18);
-  float shW=.78+pull*.3-lift*.45;
-  float sh=smoothstep(shW,.10,length((uv-vec2(c.x,-.82))*vec2(1.,3.6)))
-           *(.30-lift*.6)*(1.-alpha);
-  if(alpha<=0.){gl_FragColor=vec4(vec3(.015,.04,.045),max(sh,0.));return;}
+  if(alpha<=0.){gl_FragColor=vec4(vec3(.015,.04,.045),0.);return;}
   // ---- clean glossy material ----
   float rr=clamp(length(q)/bodyR,0.,1.);
   vec3 n=normalize(vec3(q*1.15,sqrt(max(1.-rr*rr,.015))+.30));
@@ -998,7 +1152,7 @@ void main(){
   col*= .88+.12*smoothstep(-.62,.3,uv.y-c.y);             // soft base AO
   float halo=smoothstep(.14,.0,d)*(1.-alpha)*.13;
   vec3 outCol=mix(vec3(.015,.04,.045),col,alpha)+uCol*halo;
-  gl_FragColor=vec4(outCol,max(alpha,max(sh,halo)));
+  gl_FragColor=vec4(outCol,max(alpha,halo));
 }
 `;
   function sh(type, src) {
@@ -1017,7 +1171,7 @@ void main(){
   const loc = gl.getAttribLocation(prog, "p");
   gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  ["uRes","uTime","uCol","uDeep","uDrag","uClone","uSquash","uHover","uEnergy","uRipple"].forEach(
+  ["uRes","uTime","uCol","uDeep","uDrag","uClone","uSquash","uHover","uEnergy","uRipple","uWob","uDent","uNeck","uSag","uDrop","uStrand"].forEach(
     (n) => { U[n] = gl.getUniformLocation(prog, n); });
   const PAL = {
     dangling: [[.94,.27,.32],[.50,.06,.13]],
@@ -1050,20 +1204,20 @@ void main(){
     requestAnimationFrame(frame);
     if (!window.__pose.visible || document.hidden) return;
     // ~30fps idle (breathing reads fine), full rate while interacting
-    const gapCap = (window.__pose.energy > .22 || window.__pose.hover > 0) ? 15 : 33;
+    const gapCap = (window.__pose.energy > .22 || window.__pose.hover > 0) ? 15 : 25;
     if (now - lastFrame < gapCap) return;
     // adaptive quality: sustained slow frames shrink the render target
     const gap = now - lastFrame; lastFrame = now;
     if (gap > 26 && quality > .45) { quality = Math.max(.45, quality * .8); resize(); }
     else if (gap < 17.5 && quality < 1) { quality = Math.min(1, quality * 1.06); resize(); }
     const target = PAL[document.body.dataset.state] || PAL.dangling;
+    const ease = 1 - Math.exp(-gap / 260);   // smooth morph, frame-rate independent
     for (let i = 0; i < 3; i++) {
-      col[i] += (target[0][i] - col[i]) * .10;
-      deep[i] += (target[1][i] - deep[i]) * .10;
+      col[i] += (target[0][i] - col[i]) * ease;
+      deep[i] += (target[1][i] - deep[i]) * ease;
     }
-    const cloneEl = $("clone");
-    cloneAmt += (((cloneEl && !cloneEl.hidden) ? 1 : 0) - cloneAmt) * .06;
     const pose = window.__pose, w = 330;
+    cloneAmt = pose.clone || 0;   // spring-driven in physics, overshoots
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform1f(U.uTime, reduced ? 0 : (now - t0) / 1000);
     gl.uniform3fv(U.uCol, col); gl.uniform3fv(U.uDeep, deep);
@@ -1074,6 +1228,12 @@ void main(){
     gl.uniform1f(U.uSquash, st * .85);
     gl.uniform1f(U.uHover, pose.hover || 0);
     gl.uniform1f(U.uEnergy, pose.energy || 0);
+    gl.uniform4f(U.uWob, pose.w2 || 0, -(pose.w2ang || 0), pose.w3 || 0, pose.w3ph || 0);
+    gl.uniform3f(U.uDent, pose.dentX || 0, pose.dentY || 0, pose.dent || 0);
+    gl.uniform3f(U.uNeck, pose.neck || 0, pose.neckAng || 0, 0);
+    gl.uniform1f(U.uSag, pose.sag || 0);
+    gl.uniform2f(U.uDrop, pose.dropX || 0, -(pose.dropY || 0));
+    gl.uniform1f(U.uStrand, pose.strand || 0);
     ripple[2] = Math.max(0, ripple[2] - .016);
     gl.uniform3fv(U.uRipple, ripple);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1093,6 +1253,7 @@ void main(){
     console: ["RUN", null], faq: ["ASK", [.48,.30,.72]], cta: ["ZERO", [.03,.55,.38]],
   };
   const comp = $("companion"), compWord = $("compWord");
+  let sq = 0, sqV = 0, hop = 0, hopV = 0;
   window.__sceneCol = SCENES.overview[1];
   window.__sag = 0;
 
@@ -1113,9 +1274,10 @@ void main(){
       ? (document.body.dataset.state || "dangling").toUpperCase() : word;
     if (col) window.__sceneCol = col;
     comp.classList.toggle("on", name !== "overview");
-    comp.animate(
-      [{ transform: "translateY(10px) scale(.82)" }, { transform: "translateY(0) scale(1)" }],
-      { duration: reduced ? 1 : 620, easing: "cubic-bezier(.34,1.56,.64,1)" });
+    if (!reduced && window.__compKick) { hopV -= 150; sqV -= 2.6; window.__compKick(); }
+    compWord.animate([{ opacity: 0, transform: "translateY(4px)" },
+      { opacity: 1, transform: "none" }],
+      { duration: reduced ? 1 : 420, easing: "cubic-bezier(.22,1,.36,1)" });
   };
   const sceneObs = new IntersectionObserver((entries) =>
     entries.forEach((e) => { if (e.isIntersecting) setScene(e.target.dataset.scene); }),
@@ -1144,34 +1306,51 @@ void main(){
     }, 900);
   }), { threshold: .35 }).observe(document.querySelector(".arch"));
 
-  // scroll velocity: squash jelly, sag nav, parallax scene words, progress
+  // scroll velocity: squash jelly, sag nav, parallax scene words,
+  // progress. Companion rides a spring: squash oscillator + hop +
+  // idle bob, all frame-rate independent, no interval stepping.
+  const blob = comp.querySelector(".comp-blob");
   let lastY = scrollY, vel = 0, ticking = false;
+  let compRaf = null, compLast = 0;
+  const compStep = (now) => {
+    const dt = Math.min(.05, Math.max(.001, (now - compLast) / 1000 || .016));
+    compLast = now;
+    vel *= Math.exp(-5.2 * dt);                       // smooth decay
+    if (Math.abs(vel) < .25) vel = 0;
+    window.__sag = reduced ? 0 : clampSag(vel);
+    document.documentElement.style.setProperty("--vel",
+      reduced ? 0 : Math.max(-14, Math.min(14, vel * .3)).toFixed(1));
+    const sqT = clampSag(vel) * .0038;                // scroll squash target
+    sqV += ((sqT - sq) * 210 - sqV * 8.5) * dt; sq += sqV * dt;
+    hopV += (-hop * 190 - hopV * 9) * dt; hop += hopV * dt;
+    const t = now / 1000;
+    const bob = reduced ? 0 : Math.sin(t * 2.1) * 1.6 + Math.sin(t * 3.7 + 1) * .5;
+    const breath = reduced ? 0 : Math.sin(t * 1.8) * .018;
+    blob.style.transform =
+      `translateY(${(hop + bob + vel * .1).toFixed(2)}px) ` +
+      `rotate(${(Math.sin(t * 1.4) * 2.4 + vel * .05).toFixed(2)}deg) ` +
+      `scale(${(1 + sq + breath).toFixed(3)},${(1 - sq * .82 - breath).toFixed(3)})`;
+    const busy = vel !== 0 || Math.abs(sq) > .001 || Math.abs(hop) > .1 ||
+      comp.classList.contains("on");
+    compRaf = busy && !document.hidden ? requestAnimationFrame(compStep) : null;
+  };
+  const clampSag = (v) => Math.max(-26, Math.min(26, v * .55));
+  const compKick = () => {
+    if (!compRaf) { compLast = performance.now(); compRaf = requestAnimationFrame(compStep); }
+  };
+  window.__compKick = compKick;
   const onScroll = () => {
     if (ticking) return; ticking = true;
     requestAnimationFrame(() => {
       ticking = false;
       const y = scrollY, d = y - lastY; lastY = y;
-      vel = vel * .72 + Math.max(-90, Math.min(90, d)) * .28;
-      window.__sag = reduced ? 0 : Math.max(-26, Math.min(26, vel * .55));
-      document.documentElement.style.setProperty("--vel", reduced ? 0 : Math.max(-14, Math.min(14, vel * .3)).toFixed(1));
+      vel = vel * .68 + Math.max(-90, Math.min(90, d)) * .32;
       const max = document.documentElement.scrollHeight - innerHeight;
       $("scrollProgress").style.width = (max > 0 ? (y / max) * 100 : 0) + "%";
-      // companion squash follows velocity, springs back via CSS var decay
-      comp.querySelector(".comp-blob").style.transform =
-        `scale(${1 + Math.abs(vel) * .0016},${1 - Math.abs(vel) * .0022}) translateY(${vel * .12}px)`;
+      compKick();
     });
   };
   addEventListener("scroll", onScroll, { passive: true });
-  setInterval(() => { // velocity decay so squash/sag settle
-    if (vel === 0) return;
-    if (Math.abs(vel) < .4) { vel = 0; window.__sag = 0;
-      comp.querySelector(".comp-blob").style.transform = ""; return; }
-    vel *= .82; window.__sag = Math.max(-26, Math.min(26, vel * .55));
-    document.documentElement.style.setProperty("--vel", Math.max(-14, Math.min(14, vel * .3)).toFixed(1));
-    comp.querySelector(".comp-blob").style.transform =
-      `scale(${1 + Math.abs(vel) * .0016},${1 - Math.abs(vel) * .0022}) translateY(${vel * .12}px)`;
-  }, 50);
-
 })();
 
 /* ---- premium background: low-res shader gradient mesh + droplet field.
