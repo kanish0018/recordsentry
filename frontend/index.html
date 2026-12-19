@@ -56,7 +56,7 @@
       <div class="spot stat-card"><span class="stat-num" id="heroCandidates">–</span><span class="stat-cap">point at S3 websites</span></div>
       <div class="spot stat-card stat-alert"><span class="stat-num state-num" id="heroDangling">–</span><span class="stat-cap">dangling right now</span></div>
     </div>
-    <p class="provenance" id="heroProvenance">Numbers come from the scan below — nothing here is placeholder data.</p>
+    <p class="provenance" id="heroProvenance">Live numbers from the scan in the console below.</p>
   </div>
 
   <div class="stage" aria-label="Live state">
@@ -417,11 +417,6 @@
       <div class="faq-item"><button class="faq-q" aria-expanded="false">What are its honest limits?<span>+</span></button>
         <div class="faq-a"><p>Scope is S3-website targets — the claimable-bucket class. Other dangling target types are not probed yet, and approvers are identified by role until an identity provider is wired in.</p></div></div>
     </div>
-    <div class="shortcuts reveal" aria-label="Keyboard shortcuts">
-      <span><kbd>S</kbd> run scan</span><span><kbd>D</kbd> claim drill</span>
-      <span><kbd>G</kbd> go to gate</span><span><kbd>T</kbd> theme</span>
-      <span><kbd>←</kbd><kbd>→</kbd> evidence</span><span><kbd>?</kbd> this list</span>
-    </div>
   </section>
 
   <section class="cta reveal" data-scene="cta">
@@ -429,9 +424,7 @@
     <div class="giant-word cta-word" aria-hidden="true">ZERO</div>
     <h2>Take it to zero.</h2>
     <p>One scan tells you which of your addresses a stranger could claim today.</p>
-    <div class="cta-pill"><span class="mono">demo.dangleguard.cc.cd</span>
-    <button class="btn btn-dark btn-big magnetic" id="ctaScanBtn">Run the scan now <span class="btn-arrow">→</span></button></div>
-    <p class="cta-hint">Psst — the green blob pulls apart too.</p>
+    <div class="cta-pill"><button class="btn btn-dark btn-big magnetic" id="ctaScanBtn">Run the scan now <span class="btn-arrow">→</span></button></div>
   </section>
 </main>
 
@@ -445,8 +438,7 @@
       <a href="#architecture">Architecture</a><a href="#console">Live console</a></nav>
     <div><p class="label">Built on</p>
       <p class="sub">Route 53 · S3 · Lambda · API Gateway · DynamoDB ·
-        EventBridge · SNS · CloudFront</p>
-      <p class="footer-state mono" id="footerState">state: —</p></div>
+        EventBridge · SNS · CloudFront</p></div>
   </div>
   <div class="footer-base"><span>Route 53 + S3 dangling DNS guard</span>
     <button class="btn btn-ghost btn-small magnetic" id="toTopBtn">Back to top ↑</button></div>

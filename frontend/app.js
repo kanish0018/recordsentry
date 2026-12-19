@@ -129,8 +129,7 @@ function render() {
     countTo($("heroDangling"), dangling, 1000);
     $("heroProvenance").textContent =
       `${state.mode === "aws" ? "Live AWS" : "Local demo data"} · zone ${scan.zone_name} · ` +
-      `last scan ${new Date(scan.at).toLocaleString()} · ${scan.duration_ms} ms. ` +
-      "Numbers come from the scan below — nothing here is placeholder data.";
+      `last scan ${new Date(scan.at).toLocaleString()} · ${scan.duration_ms} ms.`;
     const hero = $("heroNumber");
     hero.classList.toggle("zero", dangling === 0);
     countTo(hero, dangling, 1000);
@@ -790,18 +789,16 @@ function confetti() {
 }
 
 // Watch live state: toast on transitions, confetti + toast on reaching zero,
-// footer state pill stays in sync.
+// toasts on state changes.
 let lastMode = document.body.dataset.state;
 new MutationObserver(() => {
   const mode = document.body.dataset.state;
-  $("footerState").textContent = "state: " + mode.toUpperCase();
   if (mode === lastMode) return;
   if (mode === "zero" && lastMode !== "zero") { confetti(); toast("Zero dangling records — certified.", "0"); }
   else if (mode === "waiting") toast("Takeover proven — waiting at the human gate.", "!");
   else if (mode === "dangling" && lastMode === "zero") toast("Fresh demo planted — one claimable address.", "↺");
   lastMode = mode;
 }).observe(document.body, { attributes: true, attributeFilter: ["data-state"] });
-$("footerState").textContent = "state: " + lastMode.toUpperCase();
 $("toTopBtn").addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
 $("resetBtn").addEventListener("click", () => toast("Demo reset — fresh name planted.", "↺"));
 $("certBtn").addEventListener("click", () => toast("Certificate downloaded.", "↓"));
@@ -833,11 +830,6 @@ document.addEventListener("keydown", (e) => {
   else if (k === "d" && !$("drillBtn").disabled) $("drillBtn").click();
   else if (k === "g") $("gateCard").scrollIntoView({ behavior: "smooth", block: "center" });
   else if (k === "t") $("themeToggle").click();
-  else if (k === "?") {
-    const el = document.querySelector(".shortcuts");
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
-  }
 });
 
 /* WebGL jelly sentinel: own SDF metaball shader (smooth-min union of the

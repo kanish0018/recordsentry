@@ -414,7 +414,7 @@ body[data-state="zero"] .badge-check{opacity:1;transform:scale(1)}
 .audit .event{font-weight:650;text-transform:capitalize}
 .audit .detail{color:var(--muted);word-break:break-word}
 
-/* FAQ + shortcuts */
+/* FAQ */
 .faq{display:grid;gap:0;max-width:860px;margin-top:16px;border:1px solid var(--line);
   border-radius:6px;overflow:hidden;background:var(--panel)}
 .faq-item+.faq-item{border-top:1px solid var(--line)}
@@ -427,13 +427,6 @@ body[data-state="zero"] .badge-check{opacity:1;transform:scale(1)}
 .faq-item.open .faq-q span{transform:rotate(45deg)}
 .faq-a{max-height:0;overflow:hidden;transition:max-height .45s var(--ease)}
 .faq-a p{padding:0 26px 24px;color:var(--muted);font-size:15px;line-height:1.65;max-width:700px}
-.shortcuts{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:28px;padding:18px 22px;max-width:860px;
-  background:var(--panel);border:1px dashed var(--line2);border-radius:6px;
-  font-size:13px;font-weight:600;color:var(--muted)}
-.shortcuts kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;margin-right:7px;
-  border-radius:4px;background:var(--panel2);border:1px solid var(--line);border-bottom-width:3px;
-  font-family:var(--mono);font-size:12px;color:var(--ink)}
-.shortcuts.flash{animation:flashRing 1.1s var(--ease)}
 @keyframes flashRing{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 6px var(--state-soft)}}
 
 /* closing CTA */
@@ -459,11 +452,9 @@ body[data-state="zero"] .badge-check{opacity:1;transform:scale(1)}
   border-bottom:5px solid rgba(10,40,28,.72);border-radius:50%}
 .cta-drop{position:absolute;border-radius:50%;background:#6ee7b7;opacity:.85;animation:bob 3.8s ease-in-out infinite}
 .cd1{left:-30px;top:34px;width:14px;height:14px}.cd2{right:-26px;top:64px;width:10px;height:10px;animation-delay:1.2s}
-.cta-pill{position:relative;display:inline-flex;align-items:center;gap:20px;padding:8px 8px 8px 24px;
+.cta-pill{position:relative;display:inline-flex;align-items:center;gap:20px;padding:8px;
   background:var(--panel);border:1px solid var(--line2);border-radius:6px;
   font-size:14px;color:var(--muted);flex-wrap:wrap;justify-content:center}
-.cta-hint{font-family:var(--mono);font-size:11.5px!important;letter-spacing:.1em;text-transform:uppercase;
-  margin:24px auto 0!important;color:var(--faint)!important}
 
 /* footer */
 footer{padding:72px max(32px,calc((100% - var(--max))/2 + 32px)) 40px;
@@ -474,8 +465,6 @@ footer{padding:72px max(32px,calc((100% - var(--max))/2 + 32px)) 40px;
 footer nav{display:grid;gap:11px;align-content:start}
 footer nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:14.5px;transition:color .2s}
 footer nav a:hover{color:var(--ink)}
-.footer-state{margin-top:18px;display:inline-block;padding:6px 12px;border-radius:4px;
-  background:var(--state-soft);color:var(--state);transition:background .6s,color .6s}
 .footer-base{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;
   margin-top:56px;padding-top:26px;border-top:1px solid var(--line);
   font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
@@ -787,7 +776,7 @@ html[data-theme="dark"]{--muted:#c2d0c4;--faint:#9db3a4}
   linear-gradient(color-mix(in srgb,var(--scene) 13%,transparent) 1px,transparent 1px),
   linear-gradient(90deg,color-mix(in srgb,var(--scene) 13%,transparent) 1px,transparent 1px);
   background-size:52px 52px;transition:background .8s}
-.card,.steps,.scenario-grid,.arch,.bento,.faq,.car-card,.half,.tabs,.shortcuts{
+.card,.steps,.scenario-grid,.arch,.bento,.faq,.car-card,.half,.tabs{
   background:color-mix(in srgb,var(--panel) 93%,transparent)}
 #proof,#console,#faq{background:linear-gradient(180deg,
   color-mix(in srgb,var(--scene) 7%,transparent),
