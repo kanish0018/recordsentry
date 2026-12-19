@@ -244,8 +244,8 @@ main{position:relative;z-index:1}
 /* pull apart */
 .pull-card{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:20px;background:var(--aqua);border-color:var(--outline-aqua)}
 .gate-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
-.pull-stage{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:0;align-items:stretch;min-height:230px}
-.half{padding:24px;display:flex;flex-direction:column;gap:8px;justify-content:center;transition:transform .7s var(--spring),background .4s}
+.pull-stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:stretch;min-height:230px}
+.half{min-width:0;overflow-wrap:anywhere;padding:24px;display:flex;flex-direction:column;gap:8px;justify-content:center;transition:transform .7s var(--spring),background .4s}
 .half-original{background:var(--white);border:1px solid var(--rule);border-radius:8px 0 0 8px}
 .half-live{background:var(--charcoal);color:#fff;border-radius:0 8px 8px 0}
 .half-tag{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--deep-teal)}
