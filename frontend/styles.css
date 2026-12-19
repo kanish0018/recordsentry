@@ -416,12 +416,12 @@ footer nav a{color:var(--warm)}footer nav a:hover{color:var(--deep-teal)}
   .stat-card{border-right:0;border-bottom:1px solid var(--rule)}
   .stat-card:last-child{border-bottom:0}
   .hero-ctas .btn{flex:1}
-  .graph-wrap{padding:66px 8px 10px}.giant-word{font-size:42px;left:14px;top:14px}.graph-wrap>.chrome-orb{width:36px;height:36px;right:14px;top:14px}.evidence-terminal{font-size:11px;padding:12px}
+  .graph-wrap{padding:66px 8px 10px}.giant-word{font-size:42px;left:14px;top:14px}.graph-wrap>.chrome-orb{width:36px;height:36px;right:14px;top:14px}.evidence-terminal{font-size:10.5px;padding:12px}
   .stage{padding:12px;border-radius:16px}
   .hero-proof-cards{grid-template-columns:1fr}.proof-card:first-child{border-right:0;border-bottom:1px solid var(--rule)}
   .section{padding:72px 16px 12px}.section-title{font-size:42px}
   .tabs button{font-size:13px;padding:15px 6px}
-  .tab-panel,.pull-card,.grid{grid-template-columns:1fr}
+  .tab-panel,.pull-card,.grid{grid-template-columns:minmax(0,1fr)}.tab-panel>*,.pull-card>*,.grid>*{min-width:0}
   .tab-visual{min-height:280px}.tab-copy{padding:26px 20px}
   .steps,.scenario-grid{grid-template-columns:1fr}
   .step,.scenario{border-right:0;border-bottom:1px solid var(--rule)}
