@@ -320,6 +320,7 @@ class RecordSentryService:
         drill is ever deleted here.
         """
         reset_names, retired_names = [], []
+        fresh_planted = False
         for finding in self.store.list_findings():
             if finding["status"] == "retired":
                 continue
@@ -347,7 +348,10 @@ class RecordSentryService:
                 self.store.put_finding(finding)
                 reset_names.append(finding["record"]["Name"])
                 continue
-            # Retire the used name; activate the fresh one.
+            # Retire the used name; activate the fresh one. One reset
+            # plants at most one fresh demo record, however many used
+            # findings are on file, so the next person always sees
+            # exactly one dangling demo address.
             if drill.get("proven") and self.buckets.exists(finding["bucket"]):
                 self.buckets.delete(finding["bucket"])
             self.zone.delete_record(finding["record"])
@@ -361,9 +365,11 @@ class RecordSentryService:
             finding["retired_at"] = _now()
             finding["replaced_by"] = fresh_record["Name"]
             self.store.put_finding(finding)
-            self.zone.upsert_record(fresh_record)
             retired_names.append(finding["record"]["Name"])
-            reset_names.append(fresh_record["Name"])
+            if not fresh_planted:
+                self.zone.upsert_record(fresh_record)
+                reset_names.append(fresh_record["Name"])
+                fresh_planted = True
         self._audit(
             "reset",
             f"Demo reset by {approver_role}: "

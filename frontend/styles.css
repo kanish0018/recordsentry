@@ -216,7 +216,7 @@ body[data-state="zero"] .badge-check{opacity:1;transform:scale(1)}
 
 /* sections: eyebrow -> H2 -> hairline -> grid, pale alternation */
 .section{max-width:var(--max);margin:0 auto;padding:88px 32px 88px}
-#proof,#console,#faq{max-width:none;padding-inline:max(32px,calc((100vw - var(--max))/2 + 32px));
+#proof,#console,#faq{max-width:none;padding-inline:max(32px,calc((100% - var(--max))/2 + 32px));
   background:var(--pale);border-block:1px solid var(--line)}
 .section .label{display:flex;align-items:center;gap:14px}
 .section .label::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -466,7 +466,7 @@ body[data-state="zero"] .badge-check{opacity:1;transform:scale(1)}
   margin:24px auto 0!important;color:var(--faint)!important}
 
 /* footer */
-footer{padding:72px max(32px,calc((100vw - var(--max))/2 + 32px)) 40px;
+footer{padding:72px max(32px,calc((100% - var(--max))/2 + 32px)) 40px;
   border-top:1px solid var(--line);background:var(--pale);font-size:14px;color:var(--muted)}
 .footer-grid{display:grid;grid-template-columns:1.4fr .7fr 1fr;gap:56px}
 .footer-brand{display:flex;align-items:center;gap:10px;font-family:var(--display);
@@ -834,3 +834,9 @@ footer .footer-brand,footer nav a:hover{color:#f4efe6}
 footer nav a{color:#b9c6ba}
 .footer-base{border-top-color:#2c4a43;color:#8fa398}
 @media(prefers-reduced-motion:reduce){.marquee-track{animation:none}}
+
+/* QA pass: page must never be wider than the viewport (rotated marquee /
+   scene words), and footer text must read on the dark pine block. */
+html,body{overflow-x:hidden;overflow-x:clip}
+footer .sub{color:#b9c6ba}
+footer .label{color:#a8d8bf}

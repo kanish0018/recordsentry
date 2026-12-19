@@ -216,6 +216,28 @@ class FullFlow(unittest.TestCase):
         fresh = reset["findings"][0]
         self.assertTrue(service.claim_drill(fresh["id"])["proven"])
 
+    def test_reset_plants_only_one_fresh_demo_record(self):
+        # Even with two used demo findings on file, one reset must leave
+        # exactly one dangling demo address for the next person.
+        service, zone, _ = make_service()
+        finding = service.scan()["findings"][0]
+        service.claim_drill(finding["id"])
+        extra = {
+            "Name": "demo9.dangleguard.cc.cd.", "Type": "CNAME", "TTL": 300,
+            "ResourceRecords": [{
+                "Value": "demo9.dangleguard.cc.cd."
+                         "s3-website.ap-south-1.amazonaws.com"}],
+        }
+        zone.upsert_record(extra)
+        # The first demo bucket exists (drill), so only demo9 is dangling
+        # in this scan; both findings are used names on file.
+        findings = service.scan()["findings"]
+        self.assertEqual(len(findings), 1)
+        service.claim_drill(findings[0]["id"])
+        reset = service.reset_demo("Security Lead (role)")
+        self.assertEqual(len(reset["reset"]), 1)
+        self.assertEqual(reset["summary"]["dangling"], 1)
+
     def test_audit_trail_covers_every_step(self):
         service, _, _ = make_service()
         finding = service.scan()["findings"][0]
