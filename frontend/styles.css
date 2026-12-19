@@ -44,7 +44,7 @@ html[data-theme="dark"] body::before{opacity:.55}
 .bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;
   background:linear-gradient(90deg,transparent calc(50% - 590px),rgba(202,198,195,.45) calc(50% - 590px),rgba(202,198,195,.45) calc(50% - 589px),transparent calc(50% - 589px),transparent calc(50% + 589px),rgba(202,198,195,.45) calc(50% + 589px),rgba(202,198,195,.45) calc(50% + 590px),transparent calc(50% + 590px))}
 .scroll-progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--teal);z-index:90}
-.cursor-dot,.cursor-ring{position:fixed;top:0;left:0;z-index:95;pointer-events:none;border-radius:50%;opacity:0}
+.cursor-dot,.cursor-ring{position:fixed;top:0;left:0;z-index:95;pointer-events:none;border-radius:50%;opacity:0;transform:translate(-100px,-100px)}
 .cursor-dot{width:6px;height:6px;background:var(--deep-teal);transform:translate(-50%,-50%)}
 .cursor-ring{width:34px;height:34px;border:1px solid var(--deep-teal);transform:translate(-50%,-50%);transition:width .25s,height .25s,background .25s;display:grid;place-items:center}
 .cursor-label{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#fff;opacity:0}
@@ -171,7 +171,7 @@ body[data-state="zero"] .dns-graph .node-quarantine rect{stroke:#35d99a;filter:d
 .dns-graph .node-bucket rect{fill:color-mix(in srgb,var(--state) 20%,rgba(255,255,255,.05));stroke:var(--state)}
 .dns-graph text{text-anchor:middle;font-family:var(--mono)}
 .dns-graph .node-kicker{fill:rgba(159,228,228,.78);font-size:10px;font-weight:700;letter-spacing:.14em}
-.dns-graph .node-title{fill:#f4fbfb;font-size:15px;font-weight:700}
+.dns-graph .node-title{fill:#f4fbfb;font-size:16px;font-weight:700}
 .dns-graph .node-domain{font-size:17px}
 .dns-graph .zero-title{fill:#7ce8ba;font-family:var(--serif);font-size:25px;font-weight:400}
 .evidence-terminal{position:relative;z-index:1;margin-top:6px;border:1px solid rgba(159,228,228,.22);
@@ -411,7 +411,7 @@ footer nav a{color:var(--warm)}footer nav a:hover{color:var(--deep-teal)}
 @media(max-width:720px){
   .pill-nav{padding:8px 14px}.nav-brand{font-size:27px}.theme-toggle{display:none}
   .hero{padding:104px 16px 52px;gap:36px}
-  .hero-title{font-size:clamp(46px,13.5vw,62px)}
+  .hero-title{font-size:clamp(42px,12vw,56px)}
   .hero-stats{grid-template-columns:1fr}
   .stat-card{border-right:0;border-bottom:1px solid var(--rule)}
   .stat-card:last-child{border-bottom:0}

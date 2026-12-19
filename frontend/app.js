@@ -76,10 +76,10 @@ function renderGraph(scan, finding, dangling) {
   const addr = finding ? finding.record.Name.replace(/\.$/, "").split(".")[0]
     : dismissed ? dismissed.record.Name.replace(/\.$/, "").split(".")[0] : "demo";
   $("graphAddress").textContent = addr;
-  $("graphBucket").textContent = finding ? finding.bucket : mode === "zero" ? "quarantined" : "deleted";
+  $("graphBucket").textContent = mode === "zero" ? "quarantined" : "deleted bucket";
   $("termState").textContent = word;
   $("termScan").textContent = scan
-    ? `scan ${scan.zone_name} · ${scan.records_checked} records · ${scan.s3_candidates} S3 targets · ${scan.duration_ms} ms`
+    ? `scan ${scan.zone_name} · ${scan.records_checked} records · ${scan.duration_ms} ms`
     : "scan zone · waiting…";
   $("termProof").textContent = finding
     ? (finding.drill && finding.drill.proven

@@ -60,45 +60,45 @@
     <div class="graph-wrap" id="graphWrap">
       <div class="giant-word" id="giantWord" data-word="DANGLING" aria-hidden="true">DANGLING</div>
       <span class="chrome-orb" aria-hidden="true"></span>
-      <svg class="dns-graph" viewBox="0 0 640 360" role="img" aria-label="DNS record graph: address to Route 53 record to deleted bucket, then claim drill, human gate, quarantine and re-scan to zero">
+      <svg class="dns-graph" viewBox="0 0 640 372" role="img" aria-label="DNS record graph: address to Route 53 record to deleted bucket, then claim drill, human gate, quarantine and re-scan to zero">
         <defs>
           <linearGradient id="edgeGrad" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" class="eg1"/><stop offset="1" class="eg2"/>
           </linearGradient>
         </defs>
         <!-- connectors -->
-        <path class="edge edge-main" d="M118 92 H218"/>
-        <path class="edge edge-broken" d="M322 92 H414"/>
-        <path class="edge edge-flow" d="M486 118 C486 168 430 176 386 196"/>
-        <path class="edge edge-flow" d="M300 214 H218"/>
-        <path class="edge edge-flow" d="M132 214 H86 V272 H150"/>
-        <path class="edge edge-flow" d="M254 290 H356"/>
-        <circle class="pulse-dot" r="5"><animateMotion dur="5.2s" repeatCount="indefinite" path="M118 92 H414 C486 118 486 168 386 196 H86 V272 H150 H356"/></circle>
+        <path class="edge edge-main" d="M132 92 H206"/>
+        <path class="edge edge-broken" d="M330 92 H404"/>
+        <path class="edge edge-flow" d="M500 126 C500 168 452 178 410 196"/>
+        <path class="edge edge-flow" d="M386 214 H336"/>
+        <path class="edge edge-flow" d="M212 214 H150 V282 H174"/>
+        <path class="edge edge-flow" d="M310 296 H370"/>
+        <circle class="pulse-dot" r="5"><animateMotion dur="5.2s" repeatCount="indefinite" path="M132 92 H404 C500 126 500 168 410 196 H150 V282 H370"/></circle>
         <!-- broken link mark -->
-        <g class="break-mark" aria-hidden="true"><path d="M358 78 L378 106 M378 78 L358 106"/></g>
+        <g class="break-mark" aria-hidden="true"><path d="M356 78 L378 106 M378 78 L356 106"/></g>
         <!-- nodes row 1 -->
-        <g class="node node-address"><rect x="18" y="58" width="100" height="68" rx="14"/>
-          <text class="node-kicker" x="68" y="82">ADDRESS</text>
-          <text class="node-title node-domain" id="graphAddress" x="68" y="104">demo</text></g>
-        <g class="node node-record"><rect x="218" y="58" width="104" height="68" rx="14"/>
-          <text class="node-kicker" x="270" y="82">ROUTE 53</text>
-          <text class="node-title" x="270" y="104">CNAME record</text></g>
-        <g class="node node-bucket"><rect x="414" y="58" width="150" height="68" rx="14"/>
-          <text class="node-kicker" x="489" y="82">S3 WEBSITE BUCKET</text>
-          <text class="node-title" id="graphBucket" x="489" y="104">deleted</text></g>
+        <g class="node node-address"><rect x="12" y="58" width="120" height="68" rx="14"/>
+          <text class="node-kicker" x="72" y="82">ADDRESS</text>
+          <text class="node-title node-domain" id="graphAddress" x="72" y="104">demo</text></g>
+        <g class="node node-record"><rect x="206" y="58" width="124" height="68" rx="14"/>
+          <text class="node-kicker" x="268" y="82">ROUTE 53</text>
+          <text class="node-title" x="268" y="104">CNAME</text></g>
+        <g class="node node-bucket"><rect x="404" y="58" width="192" height="68" rx="14"/>
+          <text class="node-kicker" x="500" y="82">S3 WEBSITE BUCKET</text>
+          <text class="node-title" id="graphBucket" x="500" y="104">deleted bucket</text></g>
         <!-- nodes row 2 -->
-        <g class="node node-drill"><rect x="386" y="180" width="118" height="58" rx="14"/>
-          <text class="node-kicker" x="445" y="202">STEP 1</text>
-          <text class="node-title" x="445" y="224">Claim drill</text></g>
-        <g class="node node-gate"><rect x="218" y="180" width="118" height="58" rx="14"/>
-          <text class="node-kicker" x="277" y="202">STEP 2</text>
-          <text class="node-title" x="277" y="224">Human gate</text></g>
-        <g class="node node-quarantine"><rect x="56" y="256" width="118" height="58" rx="14"/>
-          <text class="node-kicker" x="115" y="278">STEP 3</text>
-          <text class="node-title" x="115" y="300">Quarantine</text></g>
-        <g class="node node-zero"><rect x="356" y="256" width="150" height="58" rx="14"/>
-          <text class="node-kicker" x="431" y="278">RE-SCAN</text>
-          <text class="node-title zero-title" x="431" y="302">0 dangling</text></g>
+        <g class="node node-drill"><rect x="410" y="180" width="150" height="58" rx="14"/>
+          <text class="node-kicker" x="485" y="202">STEP 1</text>
+          <text class="node-title" x="485" y="224">Claim drill</text></g>
+        <g class="node node-gate"><rect x="212" y="180" width="124" height="58" rx="14"/>
+          <text class="node-kicker" x="274" y="202">STEP 2</text>
+          <text class="node-title" x="274" y="224">Human gate</text></g>
+        <g class="node node-quarantine"><rect x="174" y="262" width="136" height="58" rx="14"/>
+          <text class="node-kicker" x="242" y="284">STEP 3</text>
+          <text class="node-title" x="242" y="306">Quarantine</text></g>
+        <g class="node node-zero"><rect x="370" y="262" width="190" height="58" rx="14"/>
+          <text class="node-kicker" x="465" y="284">RE-SCAN</text>
+          <text class="node-title zero-title" x="465" y="308">0 dangling</text></g>
       </svg>
       <div class="evidence-terminal" aria-label="Live evidence terminal">
         <div class="term-head"><span>evidence — live</span><span class="term-state" id="termState">DANGLING</span></div>
