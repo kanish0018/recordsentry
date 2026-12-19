@@ -21,10 +21,10 @@
 <nav class="pill-nav" aria-label="Sections">
   <a class="nav-brand" href="#overview"><span class="mark" aria-hidden="true"></span>RecordSentry</a>
   <a href="#overview" data-nav="overview">Overview</a>
+  <a href="#console" data-nav="console">Console</a>
   <a href="#how" data-nav="how">How it works</a>
   <a href="#proof" data-nav="proof">Proof</a>
   <a href="#architecture" data-nav="architecture">Architecture</a>
-  <a href="#console" data-nav="console">Console</a>
   <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark theme" title="Toggle theme"><span class="theme-dot"></span></button>
   <button class="btn btn-primary btn-small magnetic" id="navScanBtn">Run scan</button>
 </nav>
@@ -140,6 +140,114 @@
 
 <div class="ticker-label" aria-hidden="true">THE LOOP</div><div class="marquee" aria-hidden="true"><div class="marquee-track"><span>SCAN ✦ PROVE ✦ CLAIM DRILL ✦ HUMAN GATE ✦ QUARANTINE ✦ RE-SCAN TO ZERO ✦ </span><span>SCAN ✦ PROVE ✦ CLAIM DRILL ✦ HUMAN GATE ✦ QUARANTINE ✦ RE-SCAN TO ZERO ✦ </span></div></div>
 <main>
+  <section class="section console" id="console" data-scene="console"><div class="scene-word" aria-hidden="true">RUN</div>
+    <div class="console-head">
+      <div>
+        <p class="label">Live console</p>
+        <h2 class="section-title">Run the whole flow yourself.</h2>
+        <p class="sub" id="zoneLabel">loading zone…</p>
+      </div>
+      <div class="top-actions">
+        <span class="pill pill-mode" id="modePill">…</span>
+        <button class="btn btn-ghost magnetic" id="resetBtn">Reset demo</button>
+        <button class="btn btn-primary magnetic" id="scanBtn">Run scan</button>
+      </div>
+    </div>
+    <p class="sub">Scan → claim drill → approve or dismiss → quarantine → restore →
+      re-scan. Reset starts the next person on a fresh demo name, including
+      after a dismissal — a used bucket name is never reused.</p>
+
+    <section class="verdict card" id="verdictCard">
+      <div class="verdict-copy">
+        <p class="label" id="verdictLabel">Dangling records</p>
+        <h3 class="verdict-title" id="verdictText">Scanning your addresses…</h3>
+        <p class="sub" id="scanMeta">Route 53 records pointing at S3 website buckets,
+          proven with two independent checks before anything is flagged.</p>
+        <div class="stats">
+          <div><span class="stat-num" id="statChecked">–</span><span class="stat-cap">records checked</span></div>
+          <div><span class="stat-num" id="statCandidates">–</span><span class="stat-cap">point at S3 websites</span></div>
+          <div><span class="stat-num" id="statHealthy">–</span><span class="stat-cap">healthy</span></div>
+        </div>
+      </div>
+      <div class="hero-number" id="heroNumber" aria-label="dangling record count">–</div>
+    </section>
+
+    <section class="pipeline card" aria-label="pipeline">
+      <ol id="pipeline">
+        <li data-step="scan"><span class="node"></span>Scan</li>
+        <li data-step="prove"><span class="node"></span>Prove</li>
+        <li data-step="drill"><span class="node"></span>Claim drill</li>
+        <li data-step="gate"><span class="node"></span>Human gate</li>
+        <li data-step="quarantine"><span class="node"></span>Quarantine</li>
+        <li data-step="rescan"><span class="node"></span>Re-scan to 0</li>
+      </ol>
+    </section>
+
+    <section class="grid">
+      <article class="card" id="findingCard">
+        <p class="label">Finding</p>
+        <div id="findingBody"><p class="sub">No scan yet.</p></div>
+        <div class="evidence" id="evidence"></div>
+        <div class="stranger" id="stranger" hidden>
+          <div class="browser-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="url" id="strangerUrl"></span></div>
+          <div class="stranger-page">
+            <strong>This address was claimable.</strong>
+            <p>A stranger's page, on your trusted address — served from a bucket
+               re-created in the claim drill. If we can claim it, anyone can.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="card gate" id="gateCard">
+        <p class="label">Human gate</p>
+        <h3 id="gateTitle">Waiting for a finding</h3>
+        <p class="sub" id="gateText">Nothing changes in DNS until a person approves.
+          The exact original record is saved first, so restore is one click.</p>
+        <label class="field">Approver (role)
+          <select id="approverRole">
+            <option>Security Lead</option>
+            <option>Platform Engineer</option>
+            <option>On-call Engineer</option>
+          </select>
+        </label>
+        <div class="gate-actions">
+          <button class="btn btn-ghost magnetic" id="drillBtn" disabled>Run claim drill</button>
+          <button class="btn btn-danger magnetic" id="approveBtn" disabled>Approve &amp; quarantine</button>
+        </div>
+        <label class="field">Dismissal reason (required to dismiss)
+          <textarea id="dismissReason" rows="2" placeholder="Why is this safe to leave?"></textarea>
+        </label>
+        <button class="btn btn-ghost magnetic" id="dismissBtn" disabled>Dismiss with reason</button>
+        <p class="error" id="gateError" role="alert"></p>
+      </article>
+    </section>
+
+    <section class="grid">
+      <article class="card" id="quarantineCard">
+        <p class="label">Quarantine &amp; restore</p>
+        <div id="quarantineBody"><p class="sub">Nothing quarantined yet.</p></div>
+      </article>
+      <article class="card cert" id="certCard">
+        <p class="label">Certificate</p>
+        <div class="cert-row">
+          <div class="cert-number" id="certNumber">–</div>
+          <div>
+            <h3>Dangling records after fix</h3>
+            <p class="sub" id="certMeta">Run a scan to issue the numbers.</p>
+            <button class="btn btn-ghost magnetic" id="certBtn">Download certificate</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="card">
+      <p class="label">Audit log</p>
+      <ol class="audit" id="audit"></ol>
+    </section>
+  </section>
+
+
   <section class="section" id="how" data-scene="how"><div class="scene-word" aria-hidden="true">SCAN</div>
     <p class="label reveal">How it works</p>
     <h2 class="section-title reveal">Find it. Prove it. Fix it — with a person in the loop.</h2>
@@ -287,113 +395,6 @@
     </div>
   </section>
 
-  <section class="section console" id="console" data-scene="console"><div class="scene-word" aria-hidden="true">RUN</div>
-    <div class="console-head">
-      <div>
-        <p class="label">Live console</p>
-        <h2 class="section-title">Run the whole flow yourself.</h2>
-        <p class="sub" id="zoneLabel">loading zone…</p>
-      </div>
-      <div class="top-actions">
-        <span class="pill pill-mode" id="modePill">…</span>
-        <button class="btn btn-ghost magnetic" id="resetBtn">Reset demo</button>
-        <button class="btn btn-primary magnetic" id="scanBtn">Run scan</button>
-      </div>
-    </div>
-    <p class="sub">Scan → claim drill → approve or dismiss → quarantine → restore →
-      re-scan. Reset starts the next person on a fresh demo name, including
-      after a dismissal — a used bucket name is never reused.</p>
-
-    <section class="verdict card" id="verdictCard">
-      <div class="verdict-copy">
-        <p class="label" id="verdictLabel">Dangling records</p>
-        <h3 class="verdict-title" id="verdictText">Scanning your addresses…</h3>
-        <p class="sub" id="scanMeta">Route 53 records pointing at S3 website buckets,
-          proven with two independent checks before anything is flagged.</p>
-        <div class="stats">
-          <div><span class="stat-num" id="statChecked">–</span><span class="stat-cap">records checked</span></div>
-          <div><span class="stat-num" id="statCandidates">–</span><span class="stat-cap">point at S3 websites</span></div>
-          <div><span class="stat-num" id="statHealthy">–</span><span class="stat-cap">healthy</span></div>
-        </div>
-      </div>
-      <div class="hero-number" id="heroNumber" aria-label="dangling record count">–</div>
-    </section>
-
-    <section class="pipeline card" aria-label="pipeline">
-      <ol id="pipeline">
-        <li data-step="scan"><span class="node"></span>Scan</li>
-        <li data-step="prove"><span class="node"></span>Prove</li>
-        <li data-step="drill"><span class="node"></span>Claim drill</li>
-        <li data-step="gate"><span class="node"></span>Human gate</li>
-        <li data-step="quarantine"><span class="node"></span>Quarantine</li>
-        <li data-step="rescan"><span class="node"></span>Re-scan to 0</li>
-      </ol>
-    </section>
-
-    <section class="grid">
-      <article class="card" id="findingCard">
-        <p class="label">Finding</p>
-        <div id="findingBody"><p class="sub">No scan yet.</p></div>
-        <div class="evidence" id="evidence"></div>
-        <div class="stranger" id="stranger" hidden>
-          <div class="browser-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            <span class="url" id="strangerUrl"></span></div>
-          <div class="stranger-page">
-            <strong>This address was claimable.</strong>
-            <p>A stranger's page, on your trusted address — served from a bucket
-               re-created in the claim drill. If we can claim it, anyone can.</p>
-          </div>
-        </div>
-      </article>
-
-      <article class="card gate" id="gateCard">
-        <p class="label">Human gate</p>
-        <h3 id="gateTitle">Waiting for a finding</h3>
-        <p class="sub" id="gateText">Nothing changes in DNS until a person approves.
-          The exact original record is saved first, so restore is one click.</p>
-        <label class="field">Approver (role)
-          <select id="approverRole">
-            <option>Security Lead</option>
-            <option>Platform Engineer</option>
-            <option>On-call Engineer</option>
-          </select>
-        </label>
-        <div class="gate-actions">
-          <button class="btn btn-ghost magnetic" id="drillBtn" disabled>Run claim drill</button>
-          <button class="btn btn-danger magnetic" id="approveBtn" disabled>Approve &amp; quarantine</button>
-        </div>
-        <label class="field">Dismissal reason (required to dismiss)
-          <textarea id="dismissReason" rows="2" placeholder="Why is this safe to leave?"></textarea>
-        </label>
-        <button class="btn btn-ghost magnetic" id="dismissBtn" disabled>Dismiss with reason</button>
-        <p class="error" id="gateError" role="alert"></p>
-      </article>
-    </section>
-
-    <section class="grid">
-      <article class="card" id="quarantineCard">
-        <p class="label">Quarantine &amp; restore</p>
-        <div id="quarantineBody"><p class="sub">Nothing quarantined yet.</p></div>
-      </article>
-      <article class="card cert" id="certCard">
-        <p class="label">Certificate</p>
-        <div class="cert-row">
-          <div class="cert-number" id="certNumber">–</div>
-          <div>
-            <h3>Dangling records after fix</h3>
-            <p class="sub" id="certMeta">Run a scan to issue the numbers.</p>
-            <button class="btn btn-ghost magnetic" id="certBtn">Download certificate</button>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <section class="card">
-      <p class="label">Audit log</p>
-      <ol class="audit" id="audit"></ol>
-    </section>
-  </section>
-
   <section class="section" id="faq" data-scene="faq"><div class="scene-word" aria-hidden="true">ASK</div>
     <p class="label reveal">Questions</p>
     <h2 class="section-title reveal">Asked before every gate.</h2>
@@ -411,29 +412,59 @@
     </div>
   </section>
 
-  <section class="cta reveal" data-scene="cta">
+  <section class="cta reveal" data-scene="cta" aria-label="Run the scan">
+    <div class="cta-glow" aria-hidden="true"></div>
     <span class="chrome-orb cta-orb" aria-hidden="true"></span>
-    <div class="giant-word cta-word" aria-hidden="true">ZERO</div>
-    <h2>Take it to zero.</h2>
-    <p>One scan tells you which of your addresses a stranger could claim today.</p>
-    <div class="cta-pill"><button class="btn btn-dark btn-big magnetic" id="ctaScanBtn">Run the scan now <span class="btn-arrow">→</span></button></div>
+    <span class="cta-ring" aria-hidden="true"></span>
+    <div class="cta-word" aria-hidden="true">ZERO</div>
+    <div class="cta-inner">
+      <p class="cta-eyebrow"><i aria-hidden="true"></i>Final step · live guard</p>
+      <h2>Take it to <em>zero.</em></h2>
+      <p class="cta-sub">One scan tells you which of your addresses a stranger
+        could claim today — proven, gated by a person, re-scanned clean.</p>
+      <div class="cta-proof" aria-label="How the fix is proven">
+        <div><strong>2</strong><span>confirmations agree</span></div>
+        <div><strong>1</strong><span>human gate</span></div>
+        <div><strong>0</strong><span>dangling after re-scan</span></div>
+      </div>
+      <div class="cta-actions">
+        <button class="btn btn-big magnetic cta-primary" id="ctaScanBtn">Run the scan now <span class="btn-arrow">→</span></button>
+        <a class="btn btn-big cta-ghost" href="#console">Open live console</a>
+      </div>
+      <p class="cta-meta">Free Tier at this scale · hosted zone $0.50/mo · IAM scoped to one zone</p>
+    </div>
   </section>
 </main>
 
 <footer>
   <div class="footer-grid">
-    <div><p class="footer-brand"><span class="mark" aria-hidden="true"></span>RecordSentry</p>
-      <p class="sub">Find dangling records, prove claimability, quarantine only
-        with human approval, restore exactly, re-scan to zero.</p></div>
+    <div class="footer-brand-col">
+      <p class="footer-brand"><span class="mark" aria-hidden="true"></span>RecordSentry</p>
+      <p class="sub">Dangling DNS guard for Route 53 + S3.</p>
+      <p class="footer-status"><i aria-hidden="true"></i>Human gate first · nothing auto-deletes</p>
+    </div>
     <nav aria-label="Footer"><p class="label">Explore</p>
-      <a href="#how">How it works</a><a href="#proof">Proof</a>
-      <a href="#architecture">Architecture</a><a href="#console">Live console</a></nav>
-    <div><p class="label">Built on</p>
-      <p class="sub">Route 53 · S3 · Lambda · API Gateway · DynamoDB ·
-        EventBridge · SNS · CloudFront</p></div>
+      <a href="#console">Live console</a><a href="#how">How it works</a>
+      <a href="#proof">Proof</a><a href="#architecture">Architecture</a>
+      <a href="#faq">Questions</a></nav>
+    <div><p class="label">Built on AWS</p>
+      <ul class="footer-chips">
+        <li>Route 53</li><li>S3</li><li>Lambda</li><li>API Gateway</li>
+        <li>DynamoDB</li><li>EventBridge</li><li>SNS</li><li>CloudFront</li>
+      </ul></div>
+    <div><p class="label">Guardrails</p>
+      <ul class="footer-guard">
+        <li>Claim proven, not guessed</li>
+        <li>Exact original saved</li>
+        <li>One-click restore</li>
+        <li>Re-scan certificate</li>
+      </ul></div>
   </div>
-  <div class="footer-base"><span>Route 53 + S3 dangling DNS guard</span>
-    <button class="btn btn-ghost btn-small magnetic" id="toTopBtn">Back to top ↑</button></div>
+  <div class="footer-base">
+    <span>RecordSentry — Route 53 + S3 dangling DNS guard</span>
+    <span class="footer-base-mid" aria-hidden="true">scan · prove · gate · quarantine · zero</span>
+    <button class="btn btn-ghost btn-small magnetic" id="toTopBtn">Back to top <span class="btn-arrow-up" aria-hidden="true">↑</span></button>
+  </div>
 </footer>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
