@@ -1,0 +1,90 @@
+/* Print view: verdict, certificate and audit log on clean white paper.
+   Screen-only chrome, animation and controls are left out. */
+@media print {
+  @page { margin: 16mm; }
+
+  html, body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  /* Navigation, hero, marketing sections and decorative layers */
+  #bgCanvas, .bg-grid, .scroll-progress, .cursor-dot, .cursor-ring,
+  .pill-nav, .hero, .ticker-label, .marquee,
+  #how, #proof, #architecture, #faq, .cta, footer,
+  .scene-word, .toasts, #confetti {
+    display: none !important;
+  }
+
+  /* Console controls do not belong on paper */
+  .top-actions, .gate-actions, .field, .btn,
+  #dismissBtn, #certBtn, #toTopBtn {
+    display: none !important;
+  }
+
+  .section.console {
+    max-width: none;
+    padding: 0;
+  }
+
+  .console-head {
+    padding-bottom: 12px;
+    border-bottom: 2px solid #111;
+  }
+
+  .console-head::after { display: none; }
+
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .card, .verdict, .pipeline {
+    background: #fff !important;
+    color: #111 !important;
+    border: 1px solid #bbb !important;
+    border-radius: 0;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .verdict::after, .console .grid > .card::before { display: none; }
+
+  .label, .sub, .verdict .label, .verdict .sub,
+  .audit .detail, .audit time, .kv dt, .kv dd {
+    color: #333 !important;
+  }
+
+  .hero-number, .cert-number, .stat-num {
+    color: #111 !important;
+    text-shadow: none !important;
+  }
+
+  .cert-number {
+    border-color: #111 !important;
+    background: #fff !important;
+  }
+
+  .grid { grid-template-columns: 1fr 1fr; }
+
+  .record-line, .ev, .stranger, .stats {
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  .audit li {
+    break-inside: avoid;
+    border-bottom: 1px solid #ccc;
+  }
+
+  .audit time {
+    background: #fff;
+    border-color: #bbb;
+  }
+
+  a {
+    color: #111 !important;
+    text-decoration: none;
+  }
+}
