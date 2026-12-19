@@ -829,3 +829,133 @@ footer nav a{color:#b9c6ba}
 html,body{overflow-x:hidden;overflow-x:clip}
 footer .sub{color:#b9c6ba}
 footer .label{color:#a8d8bf}
+
+/* ---- Awwwards gradient system (reference study, own implementation) ----
+   Porcelain Aurora Mesh hero, single-corner section glows, mint-to-sage
+   success wash, jelly-gloss CTAs, iridescent conic edges. State hues are
+   kept apart by porcelain — coral never blends straight into emerald. */
+:root{
+  --panel:#fffbf2; --red-soft:#ffe4d8; --amber-soft:#fff0d2; --green-soft:#dff3e4;
+  --coral-glow:rgba(255,138,101,.55); --amber-glow:rgba(255,190,92,.50);
+  --mint-glow:rgba(94,201,160,.38);
+  --iridescent:conic-gradient(from 140deg,
+    rgba(255,138,101,.5),rgba(255,190,92,.42),rgba(255,251,242,.25),
+    rgba(94,201,160,.42),rgba(120,140,230,.34),rgba(255,138,101,.5));
+}
+html[data-theme="dark"]{--panel:#122722;--red-soft:#33161c;--amber-soft:#33230d;--green-soft:#0d2d21}
+
+/* (1) Porcelain Aurora Mesh: shader canvas stays as the living base,
+   CSS mesh adds the saturated corners; headline zone stays palest. */
+#bgCanvas{opacity:.72}
+body{position:relative}
+.aurora{display:block;position:absolute;top:0;left:0;right:0;height:min(1120px,118vh);
+  z-index:0;pointer-events:none;overflow:hidden;
+  background:radial-gradient(66% 58% at 18% 38%,rgba(255,251,242,.88),transparent 74%)}
+.aurora .blob{position:absolute;border-radius:50%;will-change:transform}
+.aurora .b1{width:62vw;height:62vw;right:-27vw;top:-35vw;opacity:.55;
+  background:radial-gradient(circle at 50% 50%,var(--coral-glow),transparent 70%);
+  animation:auroraDrift 22s ease-in-out infinite alternate}
+.aurora .b2{width:54vw;height:54vw;left:-29vw;bottom:-39vw;opacity:.5;
+  background:radial-gradient(circle at 50% 50%,var(--amber-glow),transparent 70%);
+  animation:auroraDrift 26s ease-in-out -8s infinite alternate-reverse}
+.aurora .b3{width:46vw;height:46vw;right:-20vw;bottom:-33vw;opacity:.6;
+  background:radial-gradient(circle at 50% 50%,var(--mint-glow),transparent 70%);
+  animation:auroraDrift 24s ease-in-out -14s infinite alternate}
+@keyframes auroraDrift{
+  from{transform:translate3d(0,0,0) scale(1)}
+  to{transform:translate3d(-4vw,3vh,0) scale(1.09)}}
+html[data-theme="dark"] .aurora{opacity:.5}
+.grain{opacity:.035}
+.hero-copy{position:relative;z-index:1}
+
+/* stage sits in the saturated corner: coral blush top, porcelain middle,
+   mint foot — separated fields, no direct coral-to-emerald blend */
+.stage{background:
+  radial-gradient(90% 62% at 82% 6%,rgba(255,138,101,.34),transparent 62%),
+  radial-gradient(80% 58% at 12% 96%,rgba(255,190,92,.26),transparent 64%),
+  radial-gradient(120% 92% at 50% 0%,color-mix(in srgb,var(--j2) 34%,#fff8ee),
+    color-mix(in srgb,var(--j2) 12%,var(--panel2)) 58%,var(--panel2))}
+html[data-theme="dark"] .stage{background:
+  radial-gradient(90% 62% at 82% 6%,rgba(255,138,101,.20),transparent 62%),
+  radial-gradient(120% 92% at 50% 0%,color-mix(in srgb,var(--j3) 30%,#10211e),#10211e 72%)}
+
+/* (5) iridescent conic edge on the stage + halo behind the jelly */
+.stage::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;
+  background:var(--iridescent);opacity:.55;pointer-events:none;z-index:3;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude}
+.sentinel-wrap::before{content:"";position:absolute;left:50%;top:46%;
+  width:min(360px,86%);aspect-ratio:1;border-radius:50%;pointer-events:none;
+  transform:translate(-50%,-50%);opacity:.3;filter:blur(18px);
+  background:var(--iridescent)}
+@keyframes haloSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.sentinel{position:relative;z-index:1}
+.card,.car-card{border:1px solid transparent;
+  background:linear-gradient(color-mix(in srgb,var(--panel) 94%,transparent),
+      color-mix(in srgb,var(--panel) 94%,transparent)) padding-box,
+    var(--iridescent) border-box}
+html[data-theme="dark"] .card,html[data-theme="dark"] .car-card{
+  background:linear-gradient(rgba(18,39,34,.94),rgba(18,39,34,.94)) padding-box,
+    var(--iridescent) border-box}
+
+/* (2) single-corner glow section openers, coral / amber alternating */
+.section::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none}
+#how::before{background:radial-gradient(560px 380px at 96% 0%,rgba(255,138,101,.22),transparent 66%)}
+#proof::before{background:radial-gradient(560px 380px at 4% 0%,rgba(255,190,92,.24),transparent 66%)}
+#architecture::before{background:radial-gradient(560px 380px at 96% 0%,rgba(94,201,160,.20),transparent 66%)}
+#console::before{background:radial-gradient(620px 400px at 4% 0%,
+  color-mix(in srgb,var(--state) 13%,transparent),transparent 66%)}
+#faq::before{background:radial-gradient(560px 380px at 96% 0%,rgba(255,190,92,.21),transparent 66%)}
+html[data-theme="dark"] .section::before{opacity:.55}
+
+/* (3) mint-to-sage wash on success surfaces */
+.verdict.safe,.cert,.arch-zero,.pull-stage.split .half-live{
+  background:linear-gradient(135deg,#dff3e4,#eaf4e2 55%,#dceadd)}
+html[data-theme="dark"] .verdict.safe,html[data-theme="dark"] .cert,
+html[data-theme="dark"] .arch-zero,html[data-theme="dark"] .pull-stage.split .half-live{
+  background:linear-gradient(135deg,#0d2d21,#123528 55%,#0e2a22)}
+.arch-human{background:linear-gradient(135deg,#fff0d2,#fbeed2)}
+html[data-theme="dark"] .arch-human{background:linear-gradient(135deg,#33230d,#2a1f08)}
+.pill-green{background:linear-gradient(135deg,#dff3e4,#eaf4e2)}
+.cta{background:radial-gradient(760px 460px at 50% 0%,rgba(94,201,160,.34),transparent 66%),
+  linear-gradient(180deg,transparent,rgba(223,243,228,.72))}
+
+/* (4) jelly-gloss CTAs: primary follows sentinel state, danger is coral,
+   closing CTA is emerald — inset highlight over a deep foot shadow */
+.btn-primary,.btn-danger,.cta .btn-dark{color:#fff;border-color:transparent;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 7px rgba(0,0,0,.22),
+    0 16px 30px -16px color-mix(in srgb,var(--state) 72%,transparent);
+  transition:filter .25s,transform .2s var(--ease),box-shadow .3s}
+.btn-primary{background:linear-gradient(180deg,#e4572e,#c93342 58%,#a81f31)}
+body[data-state="waiting"] .btn-primary{background:linear-gradient(180deg,#d98a1f,#b45309 58%,#8f4206)}
+body[data-state="zero"] .btn-primary{background:linear-gradient(180deg,#0b9b6c,#087f5b 58%,#06684a)}
+.btn-danger{background:linear-gradient(180deg,#e4572e,#c93342 58%,#a81f31)}
+.cta .btn-dark{background:linear-gradient(180deg,#0b9b6c,#087f5b 58%,#06684a)}
+.btn-primary:hover,.btn-danger:hover,.cta .btn-dark:hover{filter:brightness(1.07) saturate(1.05)}
+.btn-primary:active,.btn-danger:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),
+  inset 0 3px 8px rgba(0,0,0,.28)}
+.btn-dark{background:linear-gradient(180deg,#1b443d,#0e2422 62%,#0a1c1a);color:#f4efe6;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 7px rgba(0,0,0,.3)}
+html[data-theme="dark"] .btn-dark{background:linear-gradient(180deg,#f7f2e8,#e7dfcd);color:#0e2422}
+html[data-theme="dark"] .cta .btn-dark{background:linear-gradient(180deg,#12b57e,#0a8f66 58%,#07714f);color:#fff}
+.flip-red:hover,.scenario.centred.flip-red{background:linear-gradient(150deg,#e4572e,#c93342 62%,#a81f31)}
+.flip-amber:hover,.scenario.centred.flip-amber{background:linear-gradient(150deg,#d98a1f,#b45309 62%,#8f4206)}
+.flip-green:hover,.scenario.centred.flip-green{background:linear-gradient(150deg,#0b9b6c,#087f5b 62%,#06684a)}
+.scroll-progress{background:linear-gradient(90deg,var(--state),#ffb05c)}
+.marquee{background:linear-gradient(92deg,#0e2422,#173a35 55%,#0e2422)}
+
+/* font discipline: Bricolage sole display voice, serif only the two
+   accent words, mono only labels/data, Bagel only giant words */
+h1,h2,h3{letter-spacing:-.03em}
+.hero-title{line-height:.96}
+.section-title{line-height:.98}
+.card-title,.tab-copy h3,.car-card h3,.scenario h3,.step h3{line-height:1.04}
+@media(prefers-reduced-motion:reduce){
+  .aurora .blob,.sentinel-wrap::before{animation:none}
+}
+
+html[data-theme="dark"] .btn-primary{background:linear-gradient(180deg,#e4572e,#c93342 58%,#a81f31);color:#fff}
+html[data-theme="dark"] body[data-state="waiting"] .btn-primary{background:linear-gradient(180deg,#d98a1f,#b45309 58%,#8f4206)}
+html[data-theme="dark"] body[data-state="zero"] .btn-primary{background:linear-gradient(180deg,#0b9b6c,#087f5b 58%,#06684a)}
+.swap-bar{max-width:100%}
+.swap-label{white-space:normal;text-align:left}
