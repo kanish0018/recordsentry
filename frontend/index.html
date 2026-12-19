@@ -60,46 +60,44 @@
     <div class="graph-wrap" id="graphWrap">
       <div class="giant-word" id="giantWord" data-word="DANGLING" aria-hidden="true">DANGLING</div>
       <span class="chrome-orb" aria-hidden="true"></span>
-      <svg class="dns-graph" viewBox="0 0 640 372" role="img" aria-label="DNS record graph: address to Route 53 record to deleted bucket, then claim drill, human gate, quarantine and re-scan to zero">
-        <defs>
-          <linearGradient id="edgeGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" class="eg1"/><stop offset="1" class="eg2"/>
-          </linearGradient>
-        </defs>
-        <!-- connectors -->
-        <path class="edge edge-main" d="M132 92 H206"/>
-        <path class="edge edge-broken" d="M330 92 H404"/>
-        <path class="edge edge-flow" d="M500 126 C500 168 452 178 410 196"/>
-        <path class="edge edge-flow" d="M386 214 H336"/>
-        <path class="edge edge-flow" d="M212 214 H150 V282 H174"/>
-        <path class="edge edge-flow" d="M310 296 H370"/>
-        <circle class="pulse-dot" r="5"><animateMotion dur="5.2s" repeatCount="indefinite" path="M132 92 H404 C500 126 500 168 410 196 H150 V282 H370"/></circle>
-        <!-- broken link mark -->
-        <g class="break-mark" aria-hidden="true"><path d="M356 78 L378 106 M378 78 L356 106"/></g>
-        <!-- nodes row 1 -->
-        <g class="node node-address"><rect x="12" y="58" width="120" height="68" rx="14"/>
-          <text class="node-kicker" x="72" y="82">ADDRESS</text>
-          <text class="node-title node-domain" id="graphAddress" x="72" y="104">demo</text></g>
-        <g class="node node-record"><rect x="206" y="58" width="124" height="68" rx="14"/>
-          <text class="node-kicker" x="268" y="82">ROUTE 53</text>
-          <text class="node-title" x="268" y="104">CNAME</text></g>
-        <g class="node node-bucket"><rect x="404" y="58" width="192" height="68" rx="14"/>
-          <text class="node-kicker" x="500" y="82">S3 WEBSITE BUCKET</text>
-          <text class="node-title" id="graphBucket" x="500" y="104">deleted bucket</text></g>
-        <!-- nodes row 2 -->
-        <g class="node node-drill"><rect x="410" y="180" width="150" height="58" rx="14"/>
-          <text class="node-kicker" x="485" y="202">STEP 1</text>
-          <text class="node-title" x="485" y="224">Claim drill</text></g>
-        <g class="node node-gate"><rect x="212" y="180" width="124" height="58" rx="14"/>
-          <text class="node-kicker" x="274" y="202">STEP 2</text>
-          <text class="node-title" x="274" y="224">Human gate</text></g>
-        <g class="node node-quarantine"><rect x="174" y="262" width="136" height="58" rx="14"/>
-          <text class="node-kicker" x="242" y="284">STEP 3</text>
-          <text class="node-title" x="242" y="306">Quarantine</text></g>
-        <g class="node node-zero"><rect x="370" y="262" width="190" height="58" rx="14"/>
-          <text class="node-kicker" x="465" y="284">RE-SCAN</text>
-          <text class="node-title zero-title" x="465" y="308">0 dangling</text></g>
-      </svg>
+      <div class="scan-window" role="img" aria-label="Broken address chain: address to Route 53 CNAME record to deleted S3 bucket, then claim drill, human gate, quarantine and re-scan to zero">
+        <span class="scan-corner tl" aria-hidden="true"></span><span class="scan-corner tr" aria-hidden="true"></span>
+        <span class="scan-corner bl" aria-hidden="true"></span><span class="scan-corner br" aria-hidden="true"></span>
+        <span class="scan-beam" aria-hidden="true"></span>
+        <div class="address-chain" aria-hidden="true">
+          <div class="chain-node">
+            <span class="chain-kicker">Address</span>
+            <strong class="chain-title" id="graphAddress">demo</strong>
+            <span class="chain-sub">dangleguard.cc.cd</span>
+          </div>
+          <span class="chain-link"><i></i></span>
+          <div class="chain-node">
+            <span class="chain-kicker">Route 53</span>
+            <strong class="chain-title">CNAME</strong>
+            <span class="chain-sub">record</span>
+          </div>
+          <span class="chain-link broken"><i></i><b aria-hidden="true">✕</b></span>
+          <div class="chain-node bucket-node">
+            <span class="chain-kicker">S3 website bucket</span>
+            <strong class="chain-title" id="graphBucket">deleted bucket</strong>
+            <span class="chain-sub">NoSuchBucket</span>
+          </div>
+        </div>
+        <ol class="fix-timeline" aria-hidden="true">
+          <li class="tl-step tl-drill"><span class="tl-marker">1</span>
+            <span class="tl-copy"><strong>Claim drill</strong><small>Prove a stranger could claim it</small></span>
+            <span class="tl-status" data-tl="drill">pending</span></li>
+          <li class="tl-step tl-gate"><span class="tl-marker">2</span>
+            <span class="tl-copy"><strong>Human gate</strong><small>A person approves — nothing auto-deletes</small></span>
+            <span class="tl-status" data-tl="gate">locked</span></li>
+          <li class="tl-step tl-quarantine"><span class="tl-marker">3</span>
+            <span class="tl-copy"><strong>Quarantine</strong><small>Exact original saved for one-click restore</small></span>
+            <span class="tl-status" data-tl="quarantine">locked</span></li>
+          <li class="tl-step tl-zero"><span class="tl-marker">4</span>
+            <span class="tl-copy"><strong>Re-scan</strong><small>Certificate proves the fix</small></span>
+            <span class="tl-status" data-tl="zero">—</span></li>
+        </ol>
+      </div>
       <div class="evidence-terminal" aria-label="Live evidence terminal">
         <div class="term-head"><span>evidence — live</span><span class="term-state" id="termState">DANGLING</span></div>
         <p class="term-line"><span class="term-prompt">$</span> <span id="termScan">scan zone · waiting…</span></p>

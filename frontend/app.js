@@ -36,9 +36,20 @@ function openFinding() {
   return (state.findings || []).find((f) => ["open", "drill_proven"].includes(f.status));
 }
 
-/* Hero DNS graph + evidence terminal: synced with the real console
+/* Hero scan-window stage + evidence terminal: synced with the real console
    state. Red DANGLING (broken link) -> amber WAITING (human gate)
    -> green ZERO (quarantined, re-scan certified). */
+const TL_STATUS = {
+  dangling: { drill: "next", gate: "locked", quarantine: "locked", zero: "—" },
+  waiting: { drill: "proven ✓", gate: "waiting", quarantine: "locked", zero: "—" },
+  zero: { drill: "proven ✓", gate: "approved ✓", quarantine: "done ✓", zero: "0 dangling" },
+};
+function syncTimeline(mode) {
+  document.querySelectorAll("[data-tl]").forEach((el) => {
+    el.textContent = TL_STATUS[mode][el.dataset.tl];
+  });
+}
+
 function renderGraph(scan, finding, dangling) {
   const dismissed = (state.findings || []).find((f) => f.status === "dismissed");
   let mode = "dangling", word = "DANGLING", chip, caption;
@@ -59,7 +70,7 @@ function renderGraph(scan, finding, dangling) {
     caption = "Every address points at something you own. Re-scan certified.";
   } else {
     chip = "waiting for first scan…";
-    caption = "The graph mirrors the console state below, live.";
+    caption = "The stage mirrors the console state below, live.";
   }
   if (document.body.dataset.state !== mode) {
     document.body.dataset.state = mode;
@@ -68,6 +79,7 @@ function renderGraph(scan, finding, dangling) {
     giant.classList.remove("pop"); void giant.offsetWidth;
     giant.classList.add("pop");
   }
+  syncTimeline(mode);
   $("stageChip").textContent = chip;
   $("stageCaption").textContent = caption;
   $("termState").textContent = word;
@@ -405,11 +417,20 @@ $("swapBtn").addEventListener("click", () => {
   clearTimeout(previewTimer);
   const [mode, word, caption] = PREVIEW[previewIdx++ % PREVIEW.length];
   document.body.dataset.state = mode;
+  syncTimeline(mode);
   const giant = $("giantWord");
   giant.textContent = word; giant.dataset.word = word;
   giant.classList.remove("pop"); void giant.offsetWidth; giant.classList.add("pop");
   $("stageCaption").textContent = caption;
   $("termState").textContent = word;
+  $("graphBucket").textContent = mode === "zero" ? "quarantined" : "deleted bucket";
+  $("termProof").textContent = mode === "dangling"
+    ? "NoSuchBucket + HeadBucket 404 · claim drill pending"
+    : "NoSuchBucket + HeadBucket 404 · claim drill proven";
+  $("termCert").textContent = mode === "zero"
+    ? "re-scan complete · certificate: 0 dangling"
+    : mode === "waiting" ? "waiting at the human gate · nothing changed yet"
+    : "certificate pending · address claimable now";
   $("swapLabel").textContent = "Previewing — live state returns in 4s";
   previewTimer = setTimeout(() => {
     $("swapLabel").textContent = "Preview the states";
