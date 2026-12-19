@@ -8,14 +8,12 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.9'%3E%3Cstop offset='0' stop-color='%23fff3ec'/%3E%3Cstop offset='.45' stop-color='%23f6a08f'/%3E%3Cstop offset='1' stop-color='%23d63a4a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='52' r='42' fill='url(%23g)'/%3E%3Ccircle cx='38' cy='48' r='5' fill='%230e2422'/%3E%3Ccircle cx='62' cy='48' r='5' fill='%230e2422'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Caveat:wght@600;700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-state="dangling" data-scene="overview">
 <canvas id="bgCanvas" aria-hidden="true"></canvas>
 <div class="bg-grid" aria-hidden="true"></div>
-<div class="aurora" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
-<div class="grain" aria-hidden="true"></div>
 <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
 <div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
 <div class="cursor-ring" id="cursorRing" aria-hidden="true"><span class="cursor-label" id="cursorLabel"></span></div>
@@ -33,24 +31,15 @@
 
 <header class="hero" id="overview">
   <div class="hero-spotlight" aria-hidden="true"></div>
-  <span class="float-blob fb1" aria-hidden="true"></span>
-  <span class="float-blob fb2" aria-hidden="true"></span>
-  <span class="float-blob fb3" aria-hidden="true"></span>
   <div class="hero-copy">
-    <p class="script-hook reveal in">deleted the bucket? <em>it remembers.</em></p>
-    <p class="eyebrow reveal in"><span class="live-dot"></span>00 · Route 53 + S3 · live guard</p>
+    <p class="eyebrow reveal in"><span class="live-dot"></span>Route 53 + S3 · live guard</p>
     <h1 class="hero-title" aria-label="A deleted bucket should never leave your address claimable.">
-      <span class="ht-line"><span class="ht-inner">A deleted bucket<span class="ht-chip" aria-hidden="true">S3 website</span></span></span>
+      <span class="ht-line"><span class="ht-inner">A deleted bucket</span></span>
       <span class="ht-line"><span class="ht-inner">should never leave</span></span>
       <span class="ht-line"><span class="ht-inner">your address</span></span>
       <span class="ht-line ht-line-last"><span class="ht-inner"><em class="ht-claim">claimable<svg class="ht-squiggle" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 10 C 40 3, 75 12, 112 7 S 185 4, 217 8"/></svg></em><span class="ht-dot">.</span></span></span>
     </h1>
-    <p class="hero-sub">RecordSentry finds DNS records pointing at S3 website buckets that no longer exist, proves a stranger could claim the address, then quarantines the record — only after a person approves.</p>
-    <div class="meta-strip" aria-label="Scope">
-      <div><span class="meta-k">Scope</span><span class="meta-v">Route 53 + S3</span></div>
-      <div><span class="meta-k">Decision</span><span class="meta-v">Human gate first</span></div>
-      <div><span class="meta-k">Outcome</span><span class="meta-v">Re-scan to 0</span></div>
-    </div>
+    <p class="hero-sub">Records pointing at deleted S3 buckets, proven claimable, quarantined only after a person approves.</p>
     <div class="hero-ctas">
       <button class="btn btn-primary btn-big magnetic" id="heroScanBtn">Run the live scan <span class="btn-arrow">→</span></button>
       <a class="btn btn-ghost btn-big magnetic" href="#proof">See how it proves it</a>
@@ -60,7 +49,6 @@
       <div class="spot stat-card"><span class="stat-num" id="heroCandidates">–</span><span class="stat-cap">point at S3 websites</span></div>
       <div class="spot stat-card stat-alert"><span class="stat-num state-num" id="heroDangling">–</span><span class="stat-cap">dangling right now</span></div>
     </div>
-    <p class="provenance" id="heroProvenance">Live numbers from the scan in the console below.</p>
   </div>
 
   <div class="stage" aria-label="Live state">
@@ -69,7 +57,6 @@
       <span class="stage-path">recordsentry — live state</span>
       <span class="stage-live"><i></i>live</span>
     </div>
-    <span class="anno anno-a" aria-hidden="true">01 · sentinel</span><span class="anno anno-b" aria-hidden="true">drag / pull apart</span>
     <div class="giant-word" id="giantWord" data-word="DANGLING" aria-hidden="true">DANGLING</div>
     <div class="sentinel-wrap" id="sentinelWrap">
       <div class="stage-ring ring-a" aria-hidden="true"></div>
@@ -160,7 +147,6 @@
     <div class="swap-bar">
       <span class="swap-label" id="swapLabel">Preview the states</span>
       <button class="btn btn-dark btn-small magnetic" id="swapBtn">Swap state</button>
-      <span class="drag-hint">↔ drag the sentinel</span>
     </div>
     <div class="hero-proof-cards">
       <article class="proof-card"><p class="label">Claim drill proof</p>
@@ -177,7 +163,7 @@
 <div class="ticker-label" aria-hidden="true">THE LOOP</div><div class="marquee" aria-hidden="true"><div class="marquee-track"><span>SCAN ✦ PROVE ✦ CLAIM DRILL ✦ HUMAN GATE ✦ QUARANTINE ✦ RE-SCAN TO ZERO ✦ </span><span>SCAN ✦ PROVE ✦ CLAIM DRILL ✦ HUMAN GATE ✦ QUARANTINE ✦ RE-SCAN TO ZERO ✦ </span></div></div>
 <main>
   <section class="section" id="how" data-scene="how"><div class="scene-word" aria-hidden="true">SCAN</div>
-    <p class="label reveal"><span class="label-num">01</span> How it works</p>
+    <p class="label reveal">How it works</p>
     <h2 class="section-title reveal">Find it. Prove it. Fix it — with a person in the loop.</h2>
     <div class="tabs reveal" role="tablist" aria-label="How RecordSentry works">
       <span class="tab-thumb" id="tabThumb" aria-hidden="true"></span>
@@ -232,7 +218,7 @@
   </section>
 
   <section class="section" id="proof" data-scene="proof"><div class="scene-word" aria-hidden="true">PROVE</div>
-    <p class="label reveal"><span class="label-num">02</span> Proof, not alerts</p>
+    <p class="label reveal">Proof, not alerts</p>
     <h2 class="section-title reveal">Every claim carries its evidence.</h2>
     <div class="carousel-stage"><div class="carousel-word" id="carouselWord" aria-hidden="true">PROVE</div>
     <div class="carousel-wrap reveal">
@@ -263,7 +249,7 @@
       <button class="car-btn magnetic" id="carNext" aria-label="Next evidence card">→</button>
     </div>
     <div class="car-dots" id="carDots" aria-hidden="true"></div>
-    <p class="car-hint">Swipe, drag, or use ← → keys</p></div>
+</div>
 
     <div class="scenario-grid">
       <article class="scenario flip-red reveal"><p class="chat-bubble">“We deleted that bucket in the cleanup.”</p><span class="scenario-tag">Scenario</span>
@@ -285,7 +271,7 @@
   </section>
 
   <section class="section" id="architecture" data-scene="architecture"><div class="scene-word" aria-hidden="true">BUILD</div>
-    <p class="label reveal"><span class="label-num">03</span> Architecture</p>
+    <p class="label reveal">Architecture</p>
     <h2 class="section-title reveal">Small, AWS-native, honest about its edges.</h2>
     <ol class="arch reveal" aria-label="System architecture">
       <li class="arch-box spot"><b>EventBridge</b><span>daily scan trigger</span></li>
@@ -326,7 +312,7 @@
   <section class="section console" id="console" data-scene="console"><div class="scene-word" aria-hidden="true">RUN</div>
     <div class="console-head">
       <div>
-        <p class="label"><span class="label-num">04</span> Live console</p>
+        <p class="label">Live console</p>
         <h2 class="section-title">Run the whole flow yourself.</h2>
         <p class="sub" id="zoneLabel">loading zone…</p>
       </div>
@@ -431,7 +417,7 @@
   </section>
 
   <section class="section" id="faq" data-scene="faq"><div class="scene-word" aria-hidden="true">ASK</div>
-    <p class="label reveal"><span class="label-num">05</span> Questions</p>
+    <p class="label reveal">Questions</p>
     <h2 class="section-title reveal">Asked before every gate.</h2>
     <div class="faq reveal">
       <div class="faq-item"><button class="faq-q" aria-expanded="false">What exactly is a dangling record?<span>+</span></button>
@@ -477,7 +463,6 @@
 </button>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
-<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script defer src="app.js"></script>
 </body>
 </html>

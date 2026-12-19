@@ -127,9 +127,6 @@ function render() {
     countTo($("heroChecked"), scan.records_checked);
     countTo($("heroCandidates"), scan.s3_candidates);
     countTo($("heroDangling"), dangling, 1000);
-    $("heroProvenance").textContent =
-      `${state.mode === "aws" ? "Live AWS" : "Local demo data"} · zone ${scan.zone_name} · ` +
-      `last scan ${new Date(scan.at).toLocaleString()} · ${scan.duration_ms} ms.`;
     const hero = $("heroNumber");
     hero.classList.toggle("zero", dangling === 0);
     countTo(hero, dangling, 1000);
@@ -343,14 +340,6 @@ $("mergeBtn").addEventListener("click", () => {
 
 // Evidence carousel handled below (transform-based, neighbours peeking).
 
-// Spotlight cards follow the pointer.
-document.querySelectorAll(".spot").forEach((card) =>
-  card.addEventListener("pointermove", (event) => {
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-    card.style.setProperty("--my", `${event.clientY - rect.top}px`);
-  }));
-
 // Scroll reveal + pill-nav active section.
 const revealObserver = new IntersectionObserver((entries) =>
   entries.forEach((entry) => {
@@ -521,9 +510,10 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover:
   el.addEventListener("pointerup", release);
   el.addEventListener("pointercancel", release);
   // Idle float when untouched and settled.
-  let t0 = performance.now();
+  let t0 = performance.now(), lastIdle = 0;
   const idle = (now) => {
-    if (window.__pose.visible && !document.hidden && !dragging && !raf) {
+    if (now - lastIdle >= 33 && window.__pose.visible && !document.hidden && !dragging && !raf) {
+      lastIdle = now;
       const t = (now - t0) / 1000;
       hover += (hoverTarget - hover) * 0.08;
       const sag = window.__sag || 0;
@@ -602,7 +592,6 @@ function movePupil(e) {
   const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
   if (!fine || reduced) return;
   const dot = $("cursorDot"), ring = $("cursorRing"), label = $("cursorLabel");
-  const hero = $("overview");
   let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my, raf = null;
   const loop = () => {
     rx += (mx - rx) * 0.16; ry += (my - ry) * 0.16;
@@ -615,15 +604,6 @@ function movePupil(e) {
     document.body.classList.add("cursor-on");
     dot.style.transform = `translate(${mx}px,${my}px)`;
     if (!raf) raf = requestAnimationFrame(loop);
-    const hr = hero.getBoundingClientRect();
-    const inHero = my >= hr.top && my <= hr.bottom;
-    hero.classList.toggle("pointer-in", inHero);
-    if (inHero) {
-      hero.style.setProperty("--hx", `${((mx - hr.left) / hr.width) * 100}%`);
-      hero.style.setProperty("--hy", `${((my - hr.top) / hr.height) * 100}%`);
-      hero.style.setProperty("--px", (((mx - hr.left) / hr.width) * 2 - 1).toFixed(3));
-      hero.style.setProperty("--py", (((my - hr.top) / hr.height) * 2 - 1).toFixed(3));
-    }
   }, { passive: true });
   document.addEventListener("pointerdown", () => document.body.classList.add("cursor-down"));
   document.addEventListener("pointerup", () => document.body.classList.remove("cursor-down"));
@@ -637,17 +617,6 @@ function movePupil(e) {
     if (onSentinel) label.textContent = "drag";
   }, { passive: true });
 })();
-
-// Magnetic buttons.
-document.querySelectorAll(".magnetic").forEach((btn) => {
-  btn.addEventListener("pointermove", (e) => {
-    const r = btn.getBoundingClientRect();
-    btn.style.transform =
-      `translate(${(e.clientX - r.left - r.width / 2) * 0.22}px,` +
-      `${(e.clientY - r.top - r.height / 2) * 0.34 - 2}px)`;
-  });
-  btn.addEventListener("pointerleave", () => { btn.style.transform = ""; });
-});
 
 // Transform carousel: centre card full size, neighbours peek.
 (() => {
@@ -780,20 +749,6 @@ document.querySelectorAll("[data-tab]").forEach((btn) =>
   el.addEventListener("pointerup", release);
   el.addEventListener("pointercancel", release);
 })();
-
-// Gentle 3D tilt on spotlight cards (fine pointers only).
-if (matchMedia("(hover:hover) and (pointer:fine)").matches &&
-    !matchMedia("(prefers-reduced-motion:reduce)").matches) {
-  document.querySelectorAll(".spot").forEach((card) => {
-    card.addEventListener("pointermove", (e) => {
-      const r = card.getBoundingClientRect();
-      const rx = ((e.clientY - r.top) / r.height - 0.5) * -4;
-      const ry = ((e.clientX - r.left) / r.width - 0.5) * 5;
-      card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-3px)`;
-    });
-    card.addEventListener("pointerleave", () => { card.style.transform = ""; });
-  });
-}
 
 /* ---- FAQ, toasts, confetti on zero, shortcuts, arch explorer, footer ---- */
 document.querySelectorAll(".faq-item").forEach((item) => {
@@ -947,7 +902,7 @@ void main(){
   }
   // orbiting droplets with depth: near ones bigger/brighter, far ones dim
   float dropGlow=0.;
-  for(int i=0;i<5;i++){
+  for(int i=0;i<4;i++){
     float fi=float(i);
     float a=t*(.32+fi*.07)+fi*1.93;
     float depth=.5+.5*sin(a+1.2);              // 0 far .. 1 near
@@ -994,13 +949,13 @@ void main(){
   vec3 hv=normalize(light+view);
   float spec=pow(max(dot(n,hv),0.),90.);
   float sheen=pow(max(dot(n,hv),0.),14.);
-  float sparkle=pow(max(dot(n,normalize(vec3(-.35,.85,.75))),0.),220.);
+  float sparkle=pow(max(dot(n,normalize(vec3(-.35,.85,.75))),0.),120.);
   // inner core glow: a brighter heart low in the body, pulsing gently
   float core=smoothstep(.52,.05,length((uv-c-vec2(0.,-.16))*vec2(1.,1.18)))
             *(.16+.05*sin(t*2.3)+uEnergy*.10);
   // rising inner bubbles, clipped to the body, wobbling as they climb
   float bubbles=0.;
-  for(int i=0;i<7;i++){
+  for(int i=0;i<4;i++){
     float fi=float(i);
     float seed=hash(fi*7.31);
     float rise=fract(t*(.045+seed*.05)+seed*9.);
@@ -1069,7 +1024,7 @@ void main(){
   let quality = 1;
   function resize() {
     const r = canvas.getBoundingClientRect(),
-      dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1 : 1.25) * quality;
+      dpr = Math.min(devicePixelRatio || 1, 1) * quality;
     canvas.width = Math.max(2, r.width * dpr); canvas.height = Math.max(2, r.height * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
@@ -1080,10 +1035,12 @@ void main(){
   (function frame(now) {
     requestAnimationFrame(frame);
     if (!window.__pose.visible || document.hidden) return;
-    if (now - lastFrame < 15) return;   // cap ~60fps, skip duplicate ticks
+    // ~30fps idle (breathing reads fine), full rate while interacting
+    const gapCap = (window.__pose.energy > .22 || window.__pose.hover > 0) ? 15 : 33;
+    if (now - lastFrame < gapCap) return;
     // adaptive quality: sustained slow frames shrink the render target
     const gap = now - lastFrame; lastFrame = now;
-    if (gap > 34 && quality > .55) { quality = Math.max(.55, quality * .82); resize(); }
+    if (gap > 26 && quality > .45) { quality = Math.max(.45, quality * .8); resize(); }
     else if (gap < 17.5 && quality < 1) { quality = Math.min(1, quality * 1.06); resize(); }
     const target = PAL[document.body.dataset.state] || PAL.dangling;
     for (let i = 0; i < 3; i++) {
@@ -1107,14 +1064,6 @@ void main(){
     gl.uniform3fv(U.uRipple, ripple);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   })(t0);
-  // GSAP elastic morph on swap, when the library loaded.
-  const swap = $("swapBtn");
-  if (swap && window.gsap && !reduced) {
-    swap.addEventListener("click", () => {
-      gsap.fromTo(host, { scale: .92 }, { scale: 1, duration: .9, ease: "elastic.out(1,.45)", clearProps: "scale" });
-      gsap.fromTo("#giantWord", { y: 14, opacity: .2 }, { y: 0, opacity: 1, duration: .55, ease: "power3.out", clearProps: "all" });
-    });
-  }
 })();
 
 /* ---- Jellico-style scroll experience (own implementation, credited in
@@ -1182,7 +1131,6 @@ void main(){
   }), { threshold: .35 }).observe(document.querySelector(".arch"));
 
   // scroll velocity: squash jelly, sag nav, parallax scene words, progress
-  const words = [...document.querySelectorAll(".scene-word")];
   let lastY = scrollY, vel = 0, ticking = false;
   const onScroll = () => {
     if (ticking) return; ticking = true;
@@ -1194,11 +1142,6 @@ void main(){
       document.documentElement.style.setProperty("--vel", reduced ? 0 : Math.max(-14, Math.min(14, vel * .3)).toFixed(1));
       const max = document.documentElement.scrollHeight - innerHeight;
       $("scrollProgress").style.width = (max > 0 ? (y / max) * 100 : 0) + "%";
-      if (!reduced) words.forEach((w) => {
-        const r = w.parentElement.getBoundingClientRect();
-        if (r.bottom < 0 || r.top > innerHeight) return;
-        w.style.setProperty("--py", ((r.top - innerHeight / 2) * -.08).toFixed(1));
-      });
       // companion squash follows velocity, springs back via CSS var decay
       comp.querySelector(".comp-blob").style.transform =
         `scale(${1 + Math.abs(vel) * .0016},${1 - Math.abs(vel) * .0022}) translateY(${vel * .12}px)`;
@@ -1206,41 +1149,15 @@ void main(){
   };
   addEventListener("scroll", onScroll, { passive: true });
   setInterval(() => { // velocity decay so squash/sag settle
-    if (Math.abs(vel) < .4) { vel = 0; window.__sag = 0; return; }
+    if (vel === 0) return;
+    if (Math.abs(vel) < .4) { vel = 0; window.__sag = 0;
+      comp.querySelector(".comp-blob").style.transform = ""; return; }
     vel *= .82; window.__sag = Math.max(-26, Math.min(26, vel * .55));
     document.documentElement.style.setProperty("--vel", Math.max(-14, Math.min(14, vel * .3)).toFixed(1));
     comp.querySelector(".comp-blob").style.transform =
       `scale(${1 + Math.abs(vel) * .0016},${1 - Math.abs(vel) * .0022}) translateY(${vel * .12}px)`;
   }, 50);
 
-  // smooth wheel (desktop fine pointers): lerp target, synced with rAF so
-  // background/character move in the same beat as the page. Keys, touch,
-  // scrollbar and anchors stay native.
-  if (!reduced && matchMedia("(hover:hover) and (pointer:fine)").matches) {
-    let target = null, current = 0, raf = null;
-    const step = () => {
-      current += (target - current) * .14;
-      if (Math.abs(target - current) < .6) { current = target; }
-      scrollTo({ top: current, behavior: "instant" });
-      if (current !== target) raf = requestAnimationFrame(step);
-      else { raf = null; target = null; }
-    };
-    addEventListener("wheel", (e) => {
-      if (e.ctrlKey || e.shiftKey || e.defaultPrevented ||
-          Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      const max = document.documentElement.scrollHeight - innerHeight;
-      if (target === null) { target = current = scrollY; }
-      const by = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight * .9 : 1);
-      target = Math.max(0, Math.min(max, target + by));
-      if (!raf) raf = requestAnimationFrame(step);
-    }, { passive: false });
-    // native jumps (anchors/keys) cancel the lerp
-    addEventListener("keydown", () => { target = null; });
-    document.addEventListener("click", (e) => {
-      if (e.target.closest('a[href^="#"]')) target = null;
-    });
-  }
 })();
 
 /* ---- premium background: low-res shader gradient mesh + droplet field.
@@ -1303,8 +1220,8 @@ void main(){
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function resize() {
     // tiny render target, CSS stretches it — soft mesh needs no pixels
-    canvas.width = Math.min(420, Math.max(160, innerWidth >> 2));
-    canvas.height = Math.min(300, Math.max(120, innerHeight >> 2));
+    canvas.width = Math.min(320, Math.max(140, innerWidth / 5 | 0));
+    canvas.height = Math.min(220, Math.max(100, innerHeight / 5 | 0));
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
   resize(); addEventListener("resize", resize);
@@ -1315,7 +1232,7 @@ void main(){
   const t0 = performance.now();
   (function frame(now) {
     requestAnimationFrame(frame);
-    if (document.hidden || now - last < 33) return;  // ~30fps is plenty
+    if (document.hidden || now - last < 50) return;  // ~20fps: slow mesh
     last = now;
     const scene = document.body.dataset.scene;
     const target = (scene === "overview" || scene === "console")
