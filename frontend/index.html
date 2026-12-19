@@ -57,46 +57,37 @@
       <span class="stage-path">recordsentry — live state</span>
       <span class="stage-live"><i></i>live</span>
     </div>
-    <div class="graph-wrap" id="graphWrap">
+    <div class="orb-stage" id="orbStage">
       <div class="giant-word" id="giantWord" data-word="DANGLING" aria-hidden="true">DANGLING</div>
-      <span class="chrome-orb" aria-hidden="true"></span>
-      <div class="scan-window" role="img" aria-label="Broken address chain: address to Route 53 CNAME record to deleted S3 bucket, then claim drill, human gate, quarantine and re-scan to zero">
-        <span class="scan-corner tl" aria-hidden="true"></span><span class="scan-corner tr" aria-hidden="true"></span>
-        <span class="scan-corner bl" aria-hidden="true"></span><span class="scan-corner br" aria-hidden="true"></span>
-        <span class="scan-beam" aria-hidden="true"></span>
-        <div class="address-chain" aria-hidden="true">
-          <div class="chain-node">
-            <span class="chain-kicker">Address</span>
-            <strong class="chain-title" id="graphAddress">demo</strong>
-            <span class="chain-sub">dangleguard.cc.cd</span>
-          </div>
-          <span class="chain-link"><i></i></span>
-          <div class="chain-node">
-            <span class="chain-kicker">Route 53</span>
-            <strong class="chain-title">CNAME</strong>
-            <span class="chain-sub">record</span>
-          </div>
-          <span class="chain-link broken"><i></i><b aria-hidden="true">✕</b></span>
-          <div class="chain-node bucket-node">
-            <span class="chain-kicker">S3 website bucket</span>
-            <strong class="chain-title" id="graphBucket">deleted bucket</strong>
-            <span class="chain-sub">NoSuchBucket</span>
-          </div>
+      <div class="orb-scene" id="orbScene" role="img" aria-label="Liquid-metal sentinel orb. Address points through a Route 53 CNAME record to a deleted S3 bucket; proof chips orbit it: NoSuchBucket, HeadBucket 404, human gate, certificate zero.">
+        <span class="orbit-ring" aria-hidden="true"></span>
+        <canvas id="orbCanvas" width="440" height="440" aria-hidden="true"></canvas>
+        <div class="orbit" aria-hidden="true">
+          <span class="proof-chip chip-nosuch" style="--a:0deg"><i>!</i>NoSuchBucket</span>
+          <span class="proof-chip chip-head" style="--a:90deg"><i>404</i>HeadBucket</span>
+          <span class="proof-chip chip-gate" style="--a:180deg"><i>◉</i>Human gate</span>
+          <span class="proof-chip chip-cert" style="--a:270deg"><i>0</i>Certificate</span>
         </div>
-        <ol class="fix-timeline" aria-hidden="true">
-          <li class="tl-step tl-drill"><span class="tl-marker">1</span>
-            <span class="tl-copy"><strong>Claim drill</strong><small>Prove a stranger could claim it</small></span>
-            <span class="tl-status" data-tl="drill">pending</span></li>
-          <li class="tl-step tl-gate"><span class="tl-marker">2</span>
-            <span class="tl-copy"><strong>Human gate</strong><small>A person approves — nothing auto-deletes</small></span>
-            <span class="tl-status" data-tl="gate">locked</span></li>
-          <li class="tl-step tl-quarantine"><span class="tl-marker">3</span>
-            <span class="tl-copy"><strong>Quarantine</strong><small>Exact original saved for one-click restore</small></span>
-            <span class="tl-status" data-tl="quarantine">locked</span></li>
-          <li class="tl-step tl-zero"><span class="tl-marker">4</span>
-            <span class="tl-copy"><strong>Re-scan</strong><small>Certificate proves the fix</small></span>
-            <span class="tl-status" data-tl="zero">—</span></li>
-        </ol>
+        <span class="orb-shadow" aria-hidden="true"></span>
+      </div>
+      <div class="address-chain chain-strip" aria-hidden="true">
+        <div class="chain-node">
+          <span class="chain-kicker">Address</span>
+          <strong class="chain-title" id="graphAddress">demo</strong>
+          <span class="chain-sub">dangleguard.cc.cd</span>
+        </div>
+        <span class="chain-link"><i></i></span>
+        <div class="chain-node">
+          <span class="chain-kicker">Route 53</span>
+          <strong class="chain-title">CNAME</strong>
+          <span class="chain-sub">record</span>
+        </div>
+        <span class="chain-link broken"><i></i><b aria-hidden="true">✕</b></span>
+        <div class="chain-node bucket-node">
+          <span class="chain-kicker">S3 website bucket</span>
+          <strong class="chain-title" id="graphBucket">deleted bucket</strong>
+          <span class="chain-sub">NoSuchBucket</span>
+        </div>
       </div>
       <div class="evidence-terminal" aria-label="Live evidence terminal">
         <div class="term-head"><span>evidence — live</span><span class="term-state" id="termState">DANGLING</span></div>
@@ -106,10 +97,27 @@
       </div>
     </div>
     <div class="stage-chip mono" id="stageChip">waiting for first scan…</div>
-    <p class="stage-caption" id="stageCaption">The graph mirrors the console state below, live.</p>
-    <div class="swap-bar">
-      <span class="swap-label" id="swapLabel">Preview the states</span>
-      <button class="btn btn-dark btn-small magnetic" id="swapBtn">Swap state</button>
+    <p class="stage-caption" id="stageCaption">The sentinel mirrors the console state below, live.</p>
+    <div class="state-switch-wrap">
+      <div class="state-switch-head">
+        <span class="state-switch-label">Preview the states</span>
+        <span class="state-switch-live" id="swapLabel" aria-live="polite">● live</span>
+      </div>
+      <div class="state-switch" id="stateSwitch" role="radiogroup" aria-label="Preview sentinel state">
+        <span class="switch-thumb" id="switchThumb" aria-hidden="true"></span>
+        <button type="button" role="radio" aria-checked="true" data-preview="dangling">
+          <i class="switch-dot dot-dangling" aria-hidden="true"></i>
+          <span class="switch-copy"><strong>Dangling</strong><small>claimable now</small></span>
+        </button>
+        <button type="button" role="radio" aria-checked="false" data-preview="waiting" tabindex="-1">
+          <i class="switch-dot dot-waiting" aria-hidden="true"></i>
+          <span class="switch-copy"><strong>Waiting</strong><small>human gate</small></span>
+        </button>
+        <button type="button" role="radio" aria-checked="false" data-preview="zero" tabindex="-1">
+          <i class="switch-dot dot-zero" aria-hidden="true"></i>
+          <span class="switch-copy"><strong>Zero</strong><small>certified safe</small></span>
+        </button>
+      </div>
     </div>
     <div class="hero-proof-cards">
       <article class="proof-card"><p class="label">Claim drill proof</p>

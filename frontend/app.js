@@ -36,18 +36,24 @@ function openFinding() {
   return (state.findings || []).find((f) => ["open", "drill_proven"].includes(f.status));
 }
 
-/* Hero scan-window stage + evidence terminal: synced with the real console
-   state. Red DANGLING (broken link) -> amber WAITING (human gate)
-   -> green ZERO (quarantined, re-scan certified). */
-const TL_STATUS = {
-  dangling: { drill: "next", gate: "locked", quarantine: "locked", zero: "—" },
-  waiting: { drill: "proven ✓", gate: "waiting", quarantine: "locked", zero: "—" },
-  zero: { drill: "proven ✓", gate: "approved ✓", quarantine: "done ✓", zero: "0 dangling" },
-};
-function syncTimeline(mode) {
-  document.querySelectorAll("[data-tl]").forEach((el) => {
-    el.textContent = TL_STATUS[mode][el.dataset.tl];
+/* Hero liquid-metal sentinel stage + evidence terminal: synced with the
+   real console state. Coral DANGLING -> amber WAITING -> emerald ZERO. */
+let previewing = false;
+function syncSwitch(mode) {
+  const btns = document.querySelectorAll("#stateSwitch button");
+  btns.forEach((btn, i) => {
+    const on = btn.dataset.preview === mode;
+    btn.setAttribute("aria-checked", on ? "true" : "false");
+    btn.tabIndex = on ? 0 : -1;
+    if (on) $("switchThumb").style.transform = `translateX(calc(${i * 100}% + ${i * 4}px))`;
   });
+}
+function setGiant(word) {
+  const giant = $("giantWord");
+  if (giant.textContent === word) return;
+  giant.textContent = word; giant.dataset.word = word;
+  giant.classList.remove("pop"); void giant.offsetWidth;
+  giant.classList.add("pop");
 }
 
 function renderGraph(scan, finding, dangling) {
@@ -72,14 +78,11 @@ function renderGraph(scan, finding, dangling) {
     chip = "waiting for first scan…";
     caption = "The stage mirrors the console state below, live.";
   }
-  if (document.body.dataset.state !== mode) {
+  if (!previewing) {
     document.body.dataset.state = mode;
-    const giant = $("giantWord");
-    giant.textContent = word; giant.dataset.word = word;
-    giant.classList.remove("pop"); void giant.offsetWidth;
-    giant.classList.add("pop");
+    setGiant(word);
+    syncSwitch(mode);
   }
-  syncTimeline(mode);
   $("stageChip").textContent = chip;
   $("stageCaption").textContent = caption;
   $("termState").textContent = word;
@@ -405,22 +408,21 @@ $("ctaScanBtn").addEventListener("click", async () => {
   $("console").scrollIntoView({ behavior: "smooth" });
 });
 
-// Swap preview: cycles the graph through its three states as a labelled
-// preview, then hands control back to the live console state.
-const PREVIEW = [
-  ["dangling", "DANGLING", "Preview — a record points at a deleted bucket."],
-  ["waiting", "WAITING", "Preview — takeover proven, waiting at the human gate."],
-  ["zero", "ZERO", "Preview — quarantined, re-scanned, certified zero."],
-];
-let previewTimer = null, previewIdx = 0;
-$("swapBtn").addEventListener("click", () => {
+// State preview: premium segmented control. Picking a state previews the
+// orb/chips/evidence in that state, then hands back to the live console.
+const PREVIEW = {
+  dangling: ["DANGLING", "Preview — a record points at a deleted bucket."],
+  waiting: ["WAITING", "Preview — takeover proven, waiting at the human gate."],
+  zero: ["ZERO", "Preview — quarantined, re-scanned, certified zero."],
+};
+let previewTimer = null;
+function previewState(mode) {
+  const [word, caption] = PREVIEW[mode];
+  previewing = true;
   clearTimeout(previewTimer);
-  const [mode, word, caption] = PREVIEW[previewIdx++ % PREVIEW.length];
   document.body.dataset.state = mode;
-  syncTimeline(mode);
-  const giant = $("giantWord");
-  giant.textContent = word; giant.dataset.word = word;
-  giant.classList.remove("pop"); void giant.offsetWidth; giant.classList.add("pop");
+  syncSwitch(mode);
+  setGiant(word);
   $("stageCaption").textContent = caption;
   $("termState").textContent = word;
   $("graphBucket").textContent = mode === "zero" ? "quarantined" : "deleted bucket";
@@ -431,12 +433,33 @@ $("swapBtn").addEventListener("click", () => {
     ? "re-scan complete · certificate: 0 dangling"
     : mode === "waiting" ? "waiting at the human gate · nothing changed yet"
     : "certificate pending · address claimable now";
-  $("swapLabel").textContent = "Previewing — live state returns in 4s";
+  const label = $("swapLabel");
+  label.textContent = "◐ previewing — live returns in 8s";
+  label.classList.add("previewing");
   previewTimer = setTimeout(() => {
-    $("swapLabel").textContent = "Preview the states";
+    previewing = false;
+    label.textContent = "● live";
+    label.classList.remove("previewing");
     if (state) render();
-  }, 4000);
-});
+  }, 8000);
+}
+(() => {
+  const btns = [...document.querySelectorAll("#stateSwitch button")];
+  btns.forEach((btn, i) => {
+    btn.addEventListener("click", () => previewState(btn.dataset.preview));
+    btn.addEventListener("keydown", (e) => {
+      let j = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") j = (i + 1) % btns.length;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = (i + btns.length - 1) % btns.length;
+      else if (e.key === "Home") j = 0;
+      else if (e.key === "End") j = btns.length - 1;
+      if (j === null) return;
+      e.preventDefault();
+      btns[j].focus();
+      previewState(btns[j].dataset.preview);
+    });
+  });
+})();
 
 // Custom cursor (dot + spring-trailing ring, grows on hoverables).
 // Fine pointers only; fully off for touch and reduced-motion.
@@ -609,6 +632,7 @@ let lastMode = document.body.dataset.state;
 new MutationObserver(() => {
   const mode = document.body.dataset.state;
   if (mode === lastMode) return;
+  if (previewing) { lastMode = mode; return; }
   if (mode === "zero" && lastMode !== "zero") { confetti(); toast("Zero dangling records — certified.", "0"); }
   else if (mode === "waiting") toast("Takeover proven — waiting at the human gate.", "!");
   else if (mode === "dangling" && lastMode === "zero") toast("Fresh demo planted — one claimable address.", "↺");
@@ -776,6 +800,122 @@ void main(){
     gl.uniform1f(U.uDark, document.documentElement.dataset.theme === "dark" ? 1 : 0);
     ptr[0]+=(ptrT[0]-ptr[0])*.06; ptr[1]+=(ptrT[1]-ptr[1])*.06;
     gl.uniform2f(U.uPtr, ptr[0], ptr[1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  })(t0);
+})();
+
+/* ---- liquid-metal sentinel orb: WebGL chrome sphere, cursor ripple,
+   state-colour morph. Cheap fragment shader, DPR-capped, pauses offscreen.
+   CSS radial fallback stays if WebGL is unavailable. ---- */
+(() => {
+  const canvas = $("orbCanvas"); if (!canvas) return;
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: true,
+    depth: false, stencil: false, powerPreference: "low-power" });
+  if (!gl) {
+    canvas.style.background =
+      "radial-gradient(circle at 32% 24%,#fff,#cfe8e8 34%,#7fb7ba 62%,#31565a 88%,transparent 72%)";
+    canvas.style.borderRadius = "50%";
+    return;
+  }
+  const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  const fs = `
+precision mediump float;
+uniform vec2 uRes; uniform float uTime; uniform vec3 uCol;
+uniform vec2 uPtr; uniform float uRipple;
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y);
+  float t=uTime;
+  float ang=atan(uv.y,uv.x);
+  // morphing liquid silhouette: slow multi-lobe wobble, never a plain circle
+  float morph=1.+.014*sin(ang*3.+t*.9)+.010*sin(ang*5.-t*1.25)+.006*sin(ang*8.+t*1.7);
+  // cursor ripple dents the surface near the pointer
+  float pd=length(uv-uPtr);
+  float ripple=sin(pd*22.-t*7.)*exp(-pd*3.2)*uRipple;
+  float r=length(uv)*morph+ripple*.035;
+  float R=.63;
+  float alpha=smoothstep(R,R-.012,r);
+  if(alpha<=0.){ gl_FragColor=vec4(0.); return; }
+  float z=sqrt(max(0.,1.-pow(r/R,2.)));
+  vec3 n=normalize(vec3(uv/(R*morph),z));
+  // ripple tilts the normal so light dances across the metal
+  n=normalize(n+vec3(normalize(uv-uPtr+1e-4)*ripple*.55,0.));
+  vec3 view=vec3(0.,0.,1.);
+  vec3 light=normalize(vec3(-.55,.75,.85));
+  float diff=max(dot(n,light),0.);
+  vec3 hv=normalize(light+view);
+  float spec=pow(max(dot(n,hv),0.),90.);
+  float spec2=pow(max(dot(n,normalize(vec3(.65,-.35,.7))),0.),36.);
+  float fres=pow(1.-max(dot(n,view),0.),2.6);
+  // chrome environment: horizon bands reflected in the metal
+  vec3 refl=reflect(-view,n);
+  float band=.5+.5*sin(refl.y*7.+refl.x*2.2+t*.35);
+  float band2=.5+.5*sin(refl.y*17.-1.4);
+  vec3 chrome=mix(vec3(.05,.09,.10),vec3(.96,.99,.99),pow(band,1.9));
+  chrome=mix(chrome,vec3(.55,.78,.79),band2*.28);
+  // state colour lives in the depths and the rim, chrome stays on top
+  vec3 col=mix(chrome,uCol,.16+.24*(1.-z));
+  col=mix(col,uCol*1.12,fres*.48);
+  col+=diff*.16+spec*1.15+spec2*.30*vec3(.75,.95,.95);
+  col+=vec3(1.)*pow(max(dot(n,normalize(vec3(-.25,.9,.6))),0.),160.)*.9;
+  // inner glow core, breathing
+  float core=exp(-r*r*5.5)*(.16+.05*sin(t*1.6));
+  col+=uCol*core;
+  gl_FragColor=vec4(col,alpha);
+}`;
+  function sh(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+  }
+  const prog = gl.createProgram();
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  if (!v || !f) return;
+  gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  gl.useProgram(prog);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p");
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = {};
+  ["uRes","uTime","uCol","uPtr","uRipple"].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function resize() {
+    const size = Math.min(380, Math.max(240, canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5)));
+    canvas.width = size; canvas.height = size;
+    gl.viewport(0, 0, size, size);
+  }
+  resize(); addEventListener("resize", resize);
+  const STATE_COL = { dangling: [.90,.25,.32], waiting: [.95,.62,.14], zero: [.12,.78,.52] };
+  let col = [...STATE_COL[document.body.dataset.state] || STATE_COL.dangling];
+  let ptr = [0, 0], ptrT = [0, 0], ripple = 0, rippleT = 0, visible = true;
+  const scene = $("orbScene");
+  scene.addEventListener("pointermove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    ptrT = [((e.clientX - rect.left) / rect.width) * 2 - 1,
+            1 - ((e.clientY - rect.top) / rect.height) * 2];
+    rippleT = 1;
+  }, { passive: true });
+  scene.addEventListener("pointerleave", () => { rippleT = 0; });
+  new IntersectionObserver((es) => es.forEach((e) => { visible = e.isIntersecting; }),
+    { threshold: .05 }).observe(scene);
+  const t0 = performance.now();
+  let lastFrame = 0;
+  (function frame(now) {
+    if (!reduced) requestAnimationFrame(frame);
+    if (document.hidden || !visible || now - lastFrame < 33) return; // ~30fps cap
+    lastFrame = now;
+    const target = STATE_COL[document.body.dataset.state] || col;
+    for (let i = 0; i < 3; i++) col[i] += (target[i] - col[i]) * .055;
+    ptr[0] += (ptrT[0] - ptr[0]) * .12; ptr[1] += (ptrT[1] - ptr[1]) * .12;
+    ripple += (rippleT - ripple) * .06;
+    gl.uniform2f(U.uRes, canvas.width, canvas.height);
+    gl.uniform1f(U.uTime, reduced ? 2.2 : (now - t0) / 1000);
+    gl.uniform3fv(U.uCol, col);
+    gl.uniform2f(U.uPtr, ptr[0], ptr[1]);
+    gl.uniform1f(U.uRipple, reduced ? 0 : ripple);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   })(t0);
 })();
