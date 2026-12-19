@@ -26,12 +26,13 @@ re-scans to prove the count is zero.
 
 - `backend/` — scanner, prober, claim drill, quarantine/restore, audit log,
   and the API handler (runs on Lambda; also runs locally for development).
-- `frontend/` — the product site and live console in one page: a hero DNS
-  record graph and evidence terminal mirroring the real state
-  (dangling → waiting at the gate → zero),
-  how-it-works and proof sections, the architecture, then the working
-  console — verdict number, evidence checklist, approval gate, pipeline,
-  quarantine/restore, certificate, and audit log. A demo reset starts the
+- `frontend/` — the product site and live console in one page: a
+  liquid-metal sentinel hero mirroring the real state
+  (dangling → waiting at the gate → zero), then the working console
+  right after the overview — verdict number, evidence checklist,
+  approval gate, pipeline,
+  quarantine/restore, certificate, and audit log — followed by
+  how-it-works, proof, and architecture sections. A demo reset starts the
   next run on a fresh demo name (`demo2`, `demo3`, ...), including after a
   dismissal — a used bucket name is never reused, because a deleted S3
   bucket name can take hours before it can be re-created.

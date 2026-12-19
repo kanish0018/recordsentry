@@ -11,8 +11,23 @@ from recordsentry.store import LocalStore
 from recordsentry.targets import parse_s3_website_target
 
 
+class StrictZone(LocalZone):
+    """Route 53 behaviour: deleting an absent record is an error."""
+
+    def delete_record(self, record):
+        if not any(r["Name"] == record["Name"] and r["Type"] == record["Type"]
+                   for r in self.list_records()):
+            raise RuntimeError("InvalidChangeBatch: record not found")
+        super().delete_record(record)
+
+    def upsert_record(self, record):
+        # UPSERT creates-or-replaces; it never requires the record to exist.
+        LocalZone.delete_record(self, record)
+        self._records.append(dict(record))
+
+
 def make_service():
-    zone = LocalZone()
+    zone = StrictZone()
     buckets = LocalBuckets()
     return RecordSentryService(zone, buckets, LocalProber(buckets),
                                LocalStore(), mode="local-demo"), zone, buckets

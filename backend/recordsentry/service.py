@@ -354,7 +354,14 @@ class RecordSentryService:
             # exactly one dangling demo address.
             if drill.get("proven") and self.buckets.exists(finding["bucket"]):
                 self.buckets.delete(finding["bucket"])
-            self.zone.delete_record(finding["record"])
+            # Quarantine already removed this record from the zone, and
+            # Route 53 rejects deleting a record that is not there
+            # (InvalidChangeBatch) — only delete what is still present.
+            present = {(r["Name"], r["Type"])
+                       for r in self.zone.list_records()}
+            if (finding["record"]["Name"],
+                    finding["record"]["Type"]) in present:
+                self.zone.delete_record(finding["record"])
             if quarantined:
                 quarantine["status"] = "superseded"
                 quarantine["superseded_at"] = _now()
