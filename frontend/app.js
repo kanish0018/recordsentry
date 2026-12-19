@@ -63,7 +63,7 @@ function renderSentinel(scan, finding, dangling) {
   if (document.body.dataset.state !== mode) {
     document.body.dataset.state = mode;
     const giant = $("giantWord");
-    giant.textContent = word;
+    giant.textContent = word; giant.dataset.word = word;
     giant.classList.remove("pop"); void giant.offsetWidth;
     giant.classList.add("pop");
   }
@@ -398,7 +398,7 @@ $("swapBtn").addEventListener("click", () => {
   const [mode, word, caption] = PREVIEW[previewIdx++ % PREVIEW.length];
   document.body.dataset.state = mode;
   const giant = $("giantWord");
-  giant.textContent = word;
+  giant.textContent = word; giant.dataset.word = word;
   giant.classList.remove("pop"); void giant.offsetWidth; giant.classList.add("pop");
   $("stageCaption").textContent = caption;
   $("swapLabel").textContent = "Previewing — live state returns in 4s";
@@ -414,7 +414,7 @@ $("swapBtn").addEventListener("click", () => {
 // release an underdamped spring snaps it back with elastic overshoot
 // and a decaying wobble. A hard pull past the threshold tears off the
 // quarantine clone; clicking merges it back with a spring.
-window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true };
+window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true, hover: 0, energy: 0 };
 (() => {
   const el = $("sentinel"), clone = $("clone");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -423,19 +423,26 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true };
   let dragging = false, raf = null, torn = false, lastT = 0;
   let wob = 0, wobV = 0;              // squash wobble after release
   let dragDist = 0, dragAng = 0;      // pointer pull, for stretch axis
+  let hover = 0, hoverTarget = 0;     // eased hover lift / shader energy
+  let lastPX = 0, lastPY = 0, lastPT = 0, throwX = 0, throwY = 0;
   const TEAR = 165;                   // px pull that tears the clone off
+  // External kick (state morphs, merge): feeds the wobble oscillator.
+  window.__jellyKick = (amount) => { if (!reduced) { wobV += amount; kick(); } };
   const render = () => {
     // stretch: soft-capped so it never looks distorted, axis-aligned
     const pull = dragging ? dragDist : Math.hypot(x, y) * 1.9;
     const s = 0.21 * Math.tanh(pull / 210) + wob;
     const ang = dragging ? dragAng : Math.atan2(y, x);
     const deg = ang * 180 / Math.PI;
+    const hs = 1 + hover * 0.035;
     el.style.transform =
-      `translate(${x}px,${y}px) rotate(${deg}deg) ` +
-      `scale(${1 + s},${1 - s * 0.52}) rotate(${-deg}deg)`;
+      `translate(${x}px,${y - hover * 5}px) rotate(${deg}deg) ` +
+      `scale(${(1 + s) * hs},${(1 - s * 0.52) * hs}) rotate(${-deg}deg)`;
     window.__pose.x = x; window.__pose.y = y;
     window.__pose.stretch = s; window.__pose.angle = ang;
-    window.__pose.sx = 1 + s;
+    window.__pose.sx = 1 + s; window.__pose.hover = hover;
+    window.__pose.energy = Math.min(1, Math.abs(wob) * 2.4 + hover * .45 +
+      Math.hypot(vx, vy) / 900);
   };
   const step = (now) => {
     const dt = Math.min(0.032, Math.max(0.001, (now - lastT) / 1000 || 0.016));
@@ -448,17 +455,27 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true };
     // wobble oscillator kicked on release, decays like jelly
     wobV += (-wob * 320 - wobV * 7.5) * dt;
     wob += wobV * dt;
+    hover += (hoverTarget - hover) * Math.min(1, dt * 9);
     render();
     const busy = dragging || Math.hypot(vx, vy) > 3 ||
-      Math.hypot(x - tx, y - ty) > 0.35 || Math.abs(wob) > 0.002;
+      Math.hypot(x - tx, y - ty) > 0.35 || Math.abs(wob) > 0.002 ||
+      Math.abs(hoverTarget - hover) > 0.01;
     raf = busy ? requestAnimationFrame(step) : null;
     if (!raf) { x = tx; y = ty; wob = 0; render(); }
   };
   const kick = () => { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(step); } };
   let startX = 0, startY = 0, moved = 0;
+  el.addEventListener("pointerenter", () => {
+    hoverTarget = 1;
+    if (!reduced && !dragging) wobV += 0.55;   // happy little perk-up
+    kick();
+  });
+  el.addEventListener("pointerleave", () => { hoverTarget = 0; kick(); });
   el.addEventListener("pointerdown", (e) => {
     dragging = true; moved = 0; dragDist = 0;
     startX = e.clientX; startY = e.clientY;
+    lastPX = e.clientX; lastPY = e.clientY; lastPT = performance.now();
+    throwX = 0; throwY = 0;
     try { el.setPointerCapture(e.pointerId); } catch (_) {} kick();
   });
   el.addEventListener("pointermove", (e) => {
@@ -469,6 +486,11 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true };
     dragDist = Math.min(d, cap);
     dragAng = Math.atan2(dy, dx);
     moved = Math.max(moved, dragDist);
+    // track pointer velocity so release can throw the jelly a little
+    const nowP = performance.now(), dtP = Math.max(8, nowP - lastPT);
+    throwX = throwX * .55 + ((e.clientX - lastPX) / dtP * 1000) * .45;
+    throwY = throwY * .55 + ((e.clientY - lastPY) / dtP * 1000) * .45;
+    lastPX = e.clientX; lastPY = e.clientY; lastPT = nowP;
     // anchored: centre follows only part of the pull, body stretches rest
     tx = dx * 0.30; ty = dy * 0.30;
     if (dragDist > TEAR && !torn) {
@@ -488,8 +510,11 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true };
       wobV -= 2.2;
       if (state) render();
     } else if (!reduced) {
-      // elastic snap-back: wobble amplitude from how far it was stretched
+      // elastic snap-back: wobble amplitude from how far it was stretched,
+      // plus a capped throw from pointer velocity for a lively release
       wobV -= Math.min(5.2, dragDist / 34);
+      vx += Math.max(-260, Math.min(260, throwX * .16));
+      vy += Math.max(-260, Math.min(260, throwY * .16));
     }
     tx = 0; ty = 0; dragDist = 0; kick();
   };
@@ -500,10 +525,17 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true };
   const idle = (now) => {
     if (window.__pose.visible && !document.hidden && !dragging && !raf) {
       const t = (now - t0) / 1000;
-      const fy = Math.sin(t * 1.25) * 10 + (window.__sag || 0);
-      el.style.transform = `translateY(${fy}px) rotate(${Math.sin(t * 0.9) * 1.3}deg) scale(${1 + Math.abs(window.__sag || 0) * 0.0016},${1 - Math.abs(window.__sag || 0) * 0.0022})`;
+      hover += (hoverTarget - hover) * 0.08;
+      const sag = window.__sag || 0;
+      const fy = Math.sin(t * 1.25) * 10 + sag - hover * 6;
+      // idle breathing: slow volume-preserving swell, faster when hovered
+      const breath = reduced ? 0 : Math.sin(t * (1.7 + hover * .9)) * (0.016 + hover * .01);
+      const hs = 1 + hover * 0.035;
+      el.style.transform = `translateY(${fy}px) rotate(${Math.sin(t * 0.9) * 1.3}deg) scale(${(1 + breath + Math.abs(sag) * 0.0016) * hs},${(1 - breath * .72 - Math.abs(sag) * 0.0022) * hs})`;
       window.__pose.y = fy; window.__pose.x = 0;
-      window.__pose.stretch = 0; window.__pose.sx = 1;
+      window.__pose.stretch = breath; window.__pose.sx = 1 + breath;
+      window.__pose.hover = hover;
+      window.__pose.energy = hover * .45;
     }
     requestAnimationFrame(idle);
   };
@@ -511,6 +543,28 @@ window.__pose = { x: 0, y: 0, sx: 1, stretch: 0, angle: 0, visible: true };
   new IntersectionObserver((es) => es.forEach((e) => {
     window.__pose.visible = e.isIntersecting;
   }), { rootMargin: "120px" }).observe(el);
+  // Blinking: irregular interval, occasional double-blink.
+  if (!reduced) {
+    const blink = () => {
+      if (window.__pose.visible && !document.hidden) {
+        el.classList.add("blinking");
+        setTimeout(() => el.classList.remove("blinking"), 135);
+        if (Math.random() < .22) setTimeout(() => {
+          el.classList.add("blinking");
+          setTimeout(() => el.classList.remove("blinking"), 120);
+        }, 260);
+      }
+      setTimeout(blink, 2300 + Math.random() * 2800);
+    };
+    setTimeout(blink, 1600);
+  }
+  // State morphs (DANGLING/WAITING/ZERO) kick the jelly so the colour
+  // transition lands with a physical bounce, not just a fade.
+  let lastState = document.body.dataset.state;
+  new MutationObserver(() => {
+    const s = document.body.dataset.state;
+    if (s !== lastState) { lastState = s; window.__jellyKick(2.4); }
+  }).observe(document.body, { attributes: true, attributeFilter: ["data-state"] });
 })();
 
 // Pupil + glint follow the pointer; the eye leans toward it.
@@ -532,6 +586,10 @@ function movePupil(e) {
   const px = Math.max(-12, Math.min(12, dx * 30));
   const py = Math.max(-10, Math.min(10, dy * 26));
   pupil.style.transform = `translate(${px}px,${py}px)`;
+  // whole face leans a few px toward the pointer for parallax depth
+  const host = $("sentinel");
+  host.style.setProperty("--look-x", (px * .38).toFixed(2));
+  host.style.setProperty("--look-y", (py * .38).toFixed(2));
   const glint = $("eyeGlint");
   if (glint) glint.style.transform = `translate(${px * 0.85}px,${py * 0.85}px)`;
 }
@@ -563,6 +621,8 @@ function movePupil(e) {
     if (inHero) {
       hero.style.setProperty("--hx", `${((mx - hr.left) / hr.width) * 100}%`);
       hero.style.setProperty("--hy", `${((my - hr.top) / hr.height) * 100}%`);
+      hero.style.setProperty("--px", (((mx - hr.left) / hr.width) * 2 - 1).toFixed(3));
+      hero.style.setProperty("--py", (((my - hr.top) / hr.height) * 2 - 1).toFixed(3));
     }
   }, { passive: true });
   document.addEventListener("pointerdown", () => document.body.classList.add("cursor-down"));
@@ -840,68 +900,138 @@ document.addEventListener("keydown", (e) => {
 (function jellyGL() {
   const canvas = $("jellyCanvas"), host = $("sentinel");
   if (!canvas || !host) return;
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "high-performance", depth: false, stencil: false });
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: false, powerPreference: "high-performance", depth: false, stencil: false });
   if (!gl) return;
   const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const fs = `
 precision mediump float;
 uniform vec2 uRes; uniform float uTime; uniform vec3 uCol; uniform vec3 uDeep;
 uniform vec2 uDrag; uniform float uClone; uniform float uSquash;
+uniform float uHover; uniform float uEnergy; uniform vec3 uRipple;
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 float blob(vec2 p,vec2 c,float r){return length(p-c)-r;}
+float hash(float n){return fract(sin(n)*43758.5453);}
 void main(){
   vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y);
   float t=uTime;
-  // uDrag = stretch vector (direction * amount): body stays anchored,
-  // elongates along the pull axis, goo bulge reaches toward pointer
   float pull=length(uDrag);
   vec2 dir=pull>.001?uDrag/pull:vec2(1.,0.);
-  vec2 c=vec2(uDrag.x*.16,.02+sin(t*1.6)*.018+uDrag.y*.16);
+  // anchored centre, gentle bob that lifts on hover
+  vec2 c=vec2(uDrag.x*.16,.02+sin(t*1.6)*.018+uHover*.035+uDrag.y*.16);
   vec2 q=uv-c;
+  // liquid-metal cursor ripple: expanding ring displaces the surface
+  float ripD=length(uv-uRipple.xy);
+  float ripRing=exp(-pow((ripD-(1.-uRipple.z)*.85)*9.,2.))*uRipple.z;
+  q+=normalize(q+vec2(.001))*ripRing*.028;
   float along=dot(q,dir), across=dot(q,vec2(-dir.y,dir.x));
   along/=1.+uSquash; across/=1.-uSquash*.52;
   q=dir*along+vec2(-dir.y,dir.x)*across;
-  float wob=sin(atan(q.y,q.x)*3.+t*2.2)*.012+sin(atan(q.y,q.x)*5.-t*3.1)*.007;
-  float d=blob(q,vec2(0.),.54+wob);
+  float ang=atan(q.y,q.x);
+  // breathing radius + travelling surface wobble (energy raises amplitude)
+  float breathe=sin(t*1.7)*.010*(1.+uHover*.7);
+  float wob=sin(ang*3.+t*2.2)*(.012+uEnergy*.014)
+           +sin(ang*5.-t*3.1)*(.007+uEnergy*.008)
+           +sin(ang*8.+t*4.3)*.0035;
+  float bodyR=.54+breathe+wob;
+  float d=blob(q,vec2(0.),bodyR);
+  float dBody=d;
+  // crown droplet: a small satellite perched on top, merged by goo
+  vec2 crown=c+vec2(sin(t*1.3)*.05,.585+breathe+sin(t*2.1)*.012);
+  d=smin(d,blob(uv,crown,.052+uEnergy*.010),.13);
+  // goo bulge reaching toward the pointer while dragging
   if(pull>.02){
     vec2 tip=c+dir*(.40+pull*.55);
     d=smin(d,blob(uv,tip,.20+pull*.10),.34);
     d=smin(d,blob(uv,mix(c,tip,.55),.13+pull*.05),.30);
+    d=smin(d,blob(uv,mix(c,tip,.30),.085+pull*.035),.26);
   }
-  // orbiting droplets merge into the body like metaballs
-  for(int i=0;i<3;i++){
+  // orbiting droplets with depth: near ones bigger/brighter, far ones dim
+  float dropGlow=0.;
+  for(int i=0;i<5;i++){
     float fi=float(i);
-    float a=t*(.35+fi*.09)+fi*2.7;
-    vec2 dc=c+vec2(cos(a)*(.72+.05*sin(t+fi)),sin(a)*.58+.04*cos(t*1.3+fi));
-    d=smin(d,blob(uv,dc,.035+.015*sin(fi*3.+t*2.)),.07);
+    float a=t*(.32+fi*.07)+fi*1.93;
+    float depth=.5+.5*sin(a+1.2);              // 0 far .. 1 near
+    vec2 dc=c+vec2(cos(a)*(.74+.05*sin(t+fi)),sin(a)*.60+.04*cos(t*1.3+fi));
+    float dr=(.026+.030*depth)+.010*sin(fi*3.+t*2.);
+    float dd=blob(uv,dc,dr);
+    d=smin(d,dd,.07);
+    dropGlow=max(dropGlow,smoothstep(.05,-.02,dd)*depth);
   }
-  // pulled clone: goo strand stretches, then a second blob separates
+  // pulled clone: three-sphere goo strand, then a second blob separates
   if(uClone>.01){
     vec2 cc=c+vec2(.95*uClone,-.62*uClone);
     d=smin(d,blob(uv,cc,.34*uClone),.42);
     d=smin(d,blob(uv,mix(c,cc,.55),.10*uClone),.30);
+    d=smin(d,blob(uv,mix(c,cc,.30),.065*uClone),.24);
+    d=smin(d,blob(uv,mix(c,cc,.78),.075*uClone),.24);
   }
   float aa=2.2/min(uRes.x,uRes.y);
   float alpha=smoothstep(aa,-aa,d);
-  if(alpha<=0.){gl_FragColor=vec4(0.);return;}
-  // fake normal from SDF gradient for glossy shading
-  float e=.012;
-  vec2 g=vec2(blob(q,vec2(e,0.),.62)-blob(q,vec2(-e,0.),.62),
-              blob(q,vec2(0.,e),.62)-blob(q,vec2(0.,-e),.62));
-  vec3 n=normalize(vec3(-q*1.15,.85));
-  vec3 light=normalize(vec3(-.55,.75,.65));
+  // dynamic contact shadow: tightens/darkens as the jelly settles,
+  // spreads and fades as it lifts or stretches
+  float lift=clamp(c.y+uHover*.05,-.1,.22);
+  float shW=.72+pull*.35-lift*.5;
+  float sh=smoothstep(shW,.08,length((uv-vec2(c.x,-.80))*vec2(1.,3.4)))
+           *(.26-lift*.55)*(1.-alpha);
+  if(alpha<=0.){gl_FragColor=vec4(vec3(.02,.05,.05),max(sh,0.));return;}
+  // ---- material ----
+  // pseudo-normal from body-local position; z falls off at the silhouette
+  float rr=clamp(length(q)/.60,0.,1.);
+  vec3 n=normalize(vec3(q*1.35,sqrt(max(1.-rr*rr,.02))+.22));
+  vec3 light=normalize(vec3(-.55,.78,.68));
+  vec3 view=vec3(0.,0.,1.);
   float diff=max(dot(n,light),0.);
-  float spec=pow(max(dot(reflect(-light,n),vec3(0.,0.,1.)),0.),46.);
-  float fres=pow(1.-max(n.z,0.),2.4);
+  float wrap=pow(clamp((dot(n,light)+.65)/1.65,0.,1.),1.6);   // soft wrap diffuse
+  // subsurface scattering: light bleeding through the thin rim opposite
+  // the light, tinted by the state colour — the gummy translucency cue
+  float sss=pow(clamp(dot(normalize(vec2(q.x,q.y)+vec2(.001)),normalize(vec2(.55,-.78)))*.5+.5,0.,1.),3.)
+           *smoothstep(.05,.42,rr);
+  // fresnel rim, two tones: cool sky rim top, warm bounce rim bottom
+  float fres=pow(1.-max(n.z,0.),2.6);
+  float rimTop=fres*smoothstep(-.2,.75,q.y);
+  float rimBot=fres*smoothstep(.25,-.75,q.y);
+  // dual speculars: tight glossy highlight + broad sheen, plus a sparkle
+  vec3 hv=normalize(light+view);
+  float spec=pow(max(dot(n,hv),0.),90.);
+  float sheen=pow(max(dot(n,hv),0.),14.);
+  float sparkle=pow(max(dot(n,normalize(vec3(-.35,.85,.75))),0.),220.);
+  // inner core glow: a brighter heart low in the body, pulsing gently
+  float core=smoothstep(.52,.05,length((uv-c-vec2(0.,-.16))*vec2(1.,1.18)))
+            *(.16+.05*sin(t*2.3)+uEnergy*.10);
+  // rising inner bubbles, clipped to the body, wobbling as they climb
+  float bubbles=0.;
+  for(int i=0;i<7;i++){
+    float fi=float(i);
+    float seed=hash(fi*7.31);
+    float rise=fract(t*(.045+seed*.05)+seed*9.);
+    vec2 bp=c+vec2((seed-.5)*.72+sin(t*1.8+fi*2.4)*.035,-.44+rise*.82);
+    float br=.018+seed*.030;
+    float bd=length(uv-bp)-br;
+    bubbles=max(bubbles,smoothstep(.012,-.012,bd)*sin(rise*3.14159));
+  }
+  bubbles*=smoothstep(.02,-.10,dBody);
+  // caustic belly light: moving interference bands low in the body
   float belly=smoothstep(.55,-.45,uv.y-c.y);
-  vec3 col=mix(uDeep,uCol,.35+.55*diff);
-  col=mix(col,vec3(1.),belly*.28);
-  col+=spec*.45+fres*.30;
-  // soft ground shadow
-  float sh=smoothstep(.75,.1,length((uv-vec2(c.x,-.78))*vec2(1.,3.2)))*.20*(1.-alpha);
-  col=mix(vec3(.03,.09,.17),col,alpha);
-  gl_FragColor=vec4(col,max(alpha,sh));
-}`;
+  float caustic=pow(.5+.5*sin((uv.x-c.x)*16.+sin((uv.y-c.y)*11.+t*1.9)*2.2+t*1.4),3.)
+               *belly*.16;
+  // ambient occlusion toward the base + colour assembly
+  float ao=smoothstep(-.62,.25,uv.y-c.y)*.22+.78;
+  vec3 col=mix(uDeep,uCol,.30+.62*wrap);
+  col=mix(col,vec3(1.),belly*.20+core);
+  col+=uCol*sss*.55;                              // gummy translucency
+  col+=vec3(.75,.92,1.)*rimTop*.34;               // cool rim
+  col+=vec3(1.,.82,.62)*rimBot*.20;               // warm bounce
+  col+=sheen*.16+spec*.55+sparkle*.8;
+  col+=vec3(.85,.97,1.)*ripRing*.38;   // chrome ripple highlight
+  col+=vec3(1.)*bubbles*.30+caustic;
+  col+=dropGlow*.10;
+  col*=ao;
+  // state-colour halo bleeding just outside the silhouette
+  float halo=smoothstep(.16,.0,d)*(1.-alpha)*.16;
+  vec3 outCol=mix(vec3(.02,.05,.05),col,alpha)+uCol*halo;
+  gl_FragColor=vec4(outCol,max(alpha,max(sh,halo)));
+}
+`;
   function sh(type, src) {
     const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
     return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
@@ -918,14 +1048,23 @@ void main(){
   const loc = gl.getAttribLocation(prog, "p");
   gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  ["uRes","uTime","uCol","uDeep","uDrag","uClone","uSquash"].forEach(
+  ["uRes","uTime","uCol","uDeep","uDrag","uClone","uSquash","uHover","uEnergy","uRipple"].forEach(
     (n) => { U[n] = gl.getUniformLocation(prog, n); });
   const PAL = {
-    dangling: [[.84,.23,.29],[.55,.08,.16]],
-    waiting:  [[.93,.55,.12],[.60,.34,.03]],
-    zero:     [[.10,.72,.48],[.02,.40,.29]],
+    dangling: [[.92,.30,.34],[.52,.07,.15]],
+    waiting:  [[.98,.62,.16],[.58,.32,.02]],
+    zero:     [[.16,.80,.53],[.02,.38,.27]],
   };
   let col = PAL.dangling[0].slice(), deep = PAL.dangling[1].slice(), cloneAmt = 0;
+  let ripple = [0, 0, 0], lastRipple = 0;
+  host.addEventListener("pointermove", (e) => {
+    const now = performance.now();
+    if (now - lastRipple < 420) return;      // one clean ripple at a time
+    lastRipple = now;
+    const r = canvas.getBoundingClientRect();
+    ripple = [((e.clientX - r.left) / r.width) * 2 - 1,
+              -(((e.clientY - r.top) / r.height) * 2 - 1), 1];
+  }, { passive: true });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let quality = 1;
   function resize() {
@@ -944,7 +1083,7 @@ void main(){
     if (now - lastFrame < 15) return;   // cap ~60fps, skip duplicate ticks
     // adaptive quality: sustained slow frames shrink the render target
     const gap = now - lastFrame; lastFrame = now;
-    if (gap > 34 && quality > .7) { quality = Math.max(.7, quality * .82); resize(); }
+    if (gap > 34 && quality > .55) { quality = Math.max(.55, quality * .82); resize(); }
     else if (gap < 17.5 && quality < 1) { quality = Math.min(1, quality * 1.06); resize(); }
     const target = PAL[document.body.dataset.state] || PAL.dangling;
     for (let i = 0; i < 3; i++) {
@@ -962,6 +1101,10 @@ void main(){
                  -Math.sin(pose.angle || 0) * st);
     gl.uniform1f(U.uClone, cloneAmt);
     gl.uniform1f(U.uSquash, st * .85);
+    gl.uniform1f(U.uHover, pose.hover || 0);
+    gl.uniform1f(U.uEnergy, pose.energy || 0);
+    ripple[2] = Math.max(0, ripple[2] - .016);
+    gl.uniform3fv(U.uRipple, ripple);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   })(t0);
   // GSAP elastic morph on swap, when the library loaded.
