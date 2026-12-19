@@ -45,11 +45,11 @@ html[data-theme="dark"] body::before{opacity:.55}
   background:linear-gradient(90deg,transparent calc(50% - 590px),rgba(202,198,195,.45) calc(50% - 590px),rgba(202,198,195,.45) calc(50% - 589px),transparent calc(50% - 589px),transparent calc(50% + 589px),rgba(202,198,195,.45) calc(50% + 589px),rgba(202,198,195,.45) calc(50% + 590px),transparent calc(50% + 590px))}
 .scroll-progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--teal);z-index:90}
 .cursor-dot,.cursor-ring{position:fixed;top:0;left:0;z-index:95;pointer-events:none;border-radius:50%;opacity:0;transform:translate(-100px,-100px)}
-.cursor-dot{width:6px;height:6px;background:var(--deep-teal);transform:translate(-50%,-50%)}
-.cursor-ring{width:34px;height:34px;border:1px solid var(--deep-teal);transform:translate(-50%,-50%);transition:width .25s,height .25s,background .25s;display:grid;place-items:center}
+.cursor-dot{width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--deep-teal);transform:translate(-50%,-50%)}
+.cursor-ring{width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid var(--deep-teal);transform:translate(-50%,-50%);transition:width .25s,height .25s,background .25s;display:grid;place-items:center}
 .cursor-label{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#fff;opacity:0}
 body.cursor-on .cursor-dot,body.cursor-on .cursor-ring{opacity:1}
-body.cursor-hover .cursor-ring{width:52px;height:52px;background:rgba(37,177,177,.12)}
+body.cursor-hover .cursor-ring{width:52px;height:52px;margin:-26px 0 0 -26px;background:rgba(37,177,177,.12)}
 @media(hover:none){.cursor-dot,.cursor-ring{display:none}}
 /* header */
 .pill-nav{position:fixed;top:0;left:0;right:0;z-index:80;display:flex;align-items:center;gap:20px;
@@ -402,7 +402,7 @@ footer nav a{color:var(--warm)}footer nav a:hover{color:var(--deep-teal)}
 /* responsive */
 @media(max-width:1020px){
   .pill-nav{gap:14px}.pill-nav>a[data-nav]{display:none}
-  .hero{grid-template-columns:1fr;padding-top:118px}
+  .hero{grid-template-columns:minmax(0,1fr);padding-top:118px}.hero-copy,.stage{min-width:0}
   .stage{max-width:680px}
   .arch{flex-wrap:wrap}.arch-box{flex:1 1 28%}.arch-arrow{display:none}
   .bento{grid-template-columns:1fr 1fr}.bento-cell{border-bottom:1px solid var(--rule)}
