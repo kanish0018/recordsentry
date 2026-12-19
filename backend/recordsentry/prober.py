@@ -1,7 +1,9 @@
 """Two independent confirmations that an S3 website bucket is gone.
 
-1. HTTP: GET the website endpoint. A deleted bucket answers with an XML
-   error whose code is ``NoSuchBucket``.
+1. HTTP: GET the website endpoint. A deleted bucket answers with an
+   error naming ``NoSuchBucket`` — XML (``<Code>NoSuchBucket</Code>``)
+   from the REST endpoint, plain text inside the HTML error page from
+   the website endpoint.
 2. API: ``HeadBucket`` returns 404 when the bucket does not exist. (403
    means it exists but belongs to someone else — that is a live bucket,
    not a dangling one, and must never be flagged.)
@@ -57,7 +59,7 @@ def probe_http(url: str, timeout: float = 8.0, opener=None) -> tuple[bool | None
         status = error.code
     except Exception as error:  # DNS, TLS, timeout: unknown, not "missing"
         return None, None, f"request failed: {error.__class__.__name__}"
-    if "<Code>NoSuchBucket</Code>" in body:
+    if "NoSuchBucket" in body:
         return True, status, "website endpoint returned NoSuchBucket"
     return False, status, "website endpoint answered without NoSuchBucket"
 

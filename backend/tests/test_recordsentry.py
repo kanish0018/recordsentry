@@ -55,6 +55,26 @@ class ProbeHttp(unittest.TestCase):
         self.assertTrue(no_such)
         self.assertEqual(status, 404)
 
+    def test_no_such_bucket_website_html_body(self):
+        # The S3 website endpoint answers a deleted bucket with an HTML
+        # error page naming the code in plain text, not XML <Code> tags.
+        class Resp:
+            status = 404
+            def read(self, n=-1):
+                return (b"<html><head><title>404 Not Found</title></head>"
+                        b"<body><h1>404 Not Found</h1>"
+                        b"<li>Code: NoSuchBucket</li>"
+                        b"<li>Message: The specified bucket does not exist</li>"
+                        b"</body></html>")
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        no_such, status, _ = probe_http("http://x/", opener=lambda req, timeout=8: Resp())
+        self.assertTrue(no_such)
+        self.assertEqual(status, 404)
+
 
 class FullFlow(unittest.TestCase):
     def test_scan_drill_quarantine_rescan_restore(self):
