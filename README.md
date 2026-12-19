@@ -7,6 +7,8 @@ proves the bucket name is claimable, and — only after a named human approves �
 switches the record off, keeps the exact original for one-click restore, and
 re-scans to prove the count is zero.
 
+**Live demo:** https://recordsentry-frontendbucket-cxmz0slu3s7a.s3.ap-south-1.amazonaws.com/index.html
+
 ## How it works
 
 1. **Scan** — list Route 53 records and pick out the ones pointing at S3
@@ -60,7 +62,8 @@ python3 -m unittest discover -s backend/tests -v
 ## Deploy
 
 See `infra/README.md`. Everything runs on AWS Free Tier at demo scale; the
-only standing cost is the Route 53 hosted zone ($0.50/month). The console
-calls `/api/*` on its own origin; CloudFront routes it to the HTTP API, so
-nothing in the frontend changes at deploy time.
+only standing cost is the Route 53 hosted zone ($0.50/month). The current
+live console is served directly from S3 and calls the HTTP API; the SAM
+template also includes CloudFront same-origin routing for a redeploy where
+that service is available on the account.
 

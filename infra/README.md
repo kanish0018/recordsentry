@@ -37,11 +37,11 @@ aws s3 sync frontend/ "s3://<FrontendBucketName>/" --delete
 aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
 ```
 
-No frontend edits after deploy. The console calls `/api/...` on its own
-origin, and the CloudFront distribution in the template already routes
-`/api/*` to the HTTP API origin (no caching, query strings forwarded), so
-the site works same-origin exactly as it does locally. The `ApiUrl` output
-is only for calling the API directly while debugging.
+With CloudFront available, no frontend edits are needed after deploy: the
+distribution routes `/api/*` to the HTTP API origin. The current live demo
+is served directly from the S3 HTTPS endpoint because CloudFront creation
+was blocked by account verification; on that host the frontend calls the
+deployed HTTP API directly.
 
 ## Verify on live AWS
 

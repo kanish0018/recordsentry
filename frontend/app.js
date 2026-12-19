@@ -1,14 +1,15 @@
 "use strict";
-// Same-origin API: locally the demo server answers /api/*, and on AWS the
-// CloudFront distribution routes /api/* to the HTTP API. No edits at deploy.
-const API_BASE = "";
+// Locally and behind CloudFront the API is same-origin. The current live
+// console is served directly from S3, so that host calls the HTTP API.
+const API_BASE = location.hostname.endsWith(".s3.ap-south-1.amazonaws.com")
+  ? "https://q5xstjpixg.execute-api.ap-south-1.amazonaws.com" : "";
 const $ = (id) => document.getElementById(id);
 let state = null;
 
 async function api(method, path, body) {
   const res = await fetch(API_BASE + path, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "text/plain" },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
