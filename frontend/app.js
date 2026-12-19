@@ -436,10 +436,18 @@ function previewState(mode) {
   const label = $("swapLabel");
   label.textContent = "◐ previewing — live returns in 8s";
   label.classList.add("previewing");
+  if (navigator.vibrate) navigator.vibrate(8);
+  const bar = $("previewProgress");
+  if (bar) {
+    bar.parentElement.classList.add("on");
+    bar.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+      { duration: 8000, easing: "linear", fill: "forwards" });
+  }
   previewTimer = setTimeout(() => {
     previewing = false;
     label.textContent = "● live";
     label.classList.remove("previewing");
+    if (bar) bar.parentElement.classList.remove("on");
     if (state) render();
   }, 8000);
 }
@@ -773,8 +781,8 @@ void main(){
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function resize() {
     // tiny render target, CSS stretches it — soft mesh needs no pixels
-    canvas.width = Math.min(320, Math.max(140, innerWidth / 5 | 0));
-    canvas.height = Math.min(220, Math.max(100, innerHeight / 5 | 0));
+    canvas.width = Math.min(240, Math.max(120, innerWidth / 7 | 0));
+    canvas.height = Math.min(170, Math.max(90, innerHeight / 7 | 0));
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
   resize(); addEventListener("resize", resize);
@@ -785,7 +793,7 @@ void main(){
   const t0 = performance.now();
   (function frame(now) {
     requestAnimationFrame(frame);
-    if (document.hidden || now - last < 50) return;  // ~20fps: slow mesh
+    if (document.hidden || now - last < 66) return;  // ~15fps: slow mesh
     last = now;
     const scene = document.body.dataset.scene;
     const target = (scene === "overview" || scene === "console")
@@ -846,20 +854,35 @@ void main(){
   float spec=pow(max(dot(n,hv),0.),90.);
   float spec2=pow(max(dot(n,normalize(vec3(.65,-.35,.7))),0.),36.);
   float fres=pow(1.-max(dot(n,view),0.),2.6);
-  // chrome environment: horizon bands reflected in the metal
+  // chrome environment: layered horizon bands reflected in the metal,
+  // a teal window reflection, and fine anisotropic brushing
   vec3 refl=reflect(-view,n);
   float band=.5+.5*sin(refl.y*7.+refl.x*2.2+t*.35);
-  float band2=.5+.5*sin(refl.y*17.-1.4);
-  vec3 chrome=mix(vec3(.05,.09,.10),vec3(.96,.99,.99),pow(band,1.9));
-  chrome=mix(chrome,vec3(.55,.78,.79),band2*.28);
+  float band2=.5+.5*sin(refl.y*17.-1.4+refl.x*3.);
+  float band3=.5+.5*sin(refl.y*34.+refl.x*9.-t*.22);
+  vec3 chrome=mix(vec3(.035,.07,.08),vec3(.97,.995,.995),pow(band,1.9));
+  chrome=mix(chrome,vec3(.50,.78,.80),band2*.30);
+  chrome+=vec3(.10,.16,.16)*pow(band3,6.)*.55;
+  float window=exp(-pow((refl.x+.42)*3.4,2.))*exp(-pow((refl.y-.30)*2.6,2.));
+  chrome=mix(chrome,vec3(.62,.96,.95),window*.42);
+  float brush=sin(ang*90.+r*46.)*.012*(1.-fres);
   // state colour lives in the depths and the rim, chrome stays on top
-  vec3 col=mix(chrome,uCol,.16+.24*(1.-z));
-  col=mix(col,uCol*1.12,fres*.48);
-  col+=diff*.16+spec*1.15+spec2*.30*vec3(.75,.95,.95);
-  col+=vec3(1.)*pow(max(dot(n,normalize(vec3(-.25,.9,.6))),0.),160.)*.9;
-  // inner glow core, breathing
-  float core=exp(-r*r*5.5)*(.16+.05*sin(t*1.6));
-  col+=uCol*core;
+  vec3 col=mix(chrome,uCol,.12+.22*(1.-z));
+  col+=brush;
+  // iridescent rim: state colour shifting toward teal at grazing angles
+  vec3 rim=mix(uCol*1.14,vec3(.35,.92,.88),pow(fres,1.6)*.45);
+  col=mix(col,rim,fres*.52);
+  col+=diff*.16+spec*1.2+spec2*.32*vec3(.75,.95,.95);
+  col+=vec3(1.)*pow(max(dot(n,normalize(vec3(-.25,.9,.6))),0.),180.)*1.0;
+  col+=vec3(.85,1.,1.)*pow(max(dot(n,normalize(vec3(.72,.48,.62))),0.),220.)*.55;
+  // inner glow core with a slow rotating depth ring, breathing
+  float core=exp(-r*r*5.5)*(.17+.05*sin(t*1.6));
+  float depthRing=exp(-pow((r-.34-.03*sin(ang*2.+t*.8))*14.,2.))*.10;
+  col+=uCol*(core+depthRing);
+  // caustic shimmer low on the sphere, like light through liquid
+  float caustic=pow(.5+.5*sin(uv.x*16.+sin(uv.y*13.+t*1.3)*2.2-t*1.1),7.)
+    *smoothstep(.15,-.55,uv.y)*.16;
+  col+=mix(uCol,vec3(.75,1.,.98),.5)*caustic;
   gl_FragColor=vec4(col,alpha);
 }`;
   function sh(type, src) {
@@ -882,7 +905,7 @@ void main(){
   ["uRes","uTime","uCol","uPtr","uRipple"].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function resize() {
-    const size = Math.min(380, Math.max(240, canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5)));
+    const size = Math.min(300, Math.max(240, canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5)));
     canvas.width = size; canvas.height = size;
     gl.viewport(0, 0, size, size);
   }
@@ -904,7 +927,7 @@ void main(){
   let lastFrame = 0;
   (function frame(now) {
     if (!reduced) requestAnimationFrame(frame);
-    if (document.hidden || !visible || now - lastFrame < 33) return; // ~30fps cap
+    if (document.hidden || !visible || now - lastFrame < 40) return; // ~30fps cap
     lastFrame = now;
     const target = STATE_COL[document.body.dataset.state] || col;
     for (let i = 0; i < 3; i++) col[i] += (target[i] - col[i]) * .055;
